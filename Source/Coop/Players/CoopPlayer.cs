@@ -5,10 +5,7 @@ using EFT.HealthSystem;
 using EFT.Interactive;
 using EFT.InventoryLogic;
 using Newtonsoft.Json.Linq;
-using RootMotion.FinalIK;
-using StayInTarkov.AkiSupport.Singleplayer.Utils.InRaid;
 using StayInTarkov.Coop.Components.CoopGameComponents;
-using StayInTarkov.Coop.Controllers;
 using StayInTarkov.Coop.Controllers.CoopInventory;
 using StayInTarkov.Coop.Controllers.HandControllers;
 using StayInTarkov.Coop.Controllers.Health;
@@ -26,7 +23,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.Networking.Types;
 
 namespace StayInTarkov.Coop.Players
 {
@@ -57,7 +53,7 @@ namespace StayInTarkov.Coop.Players
             , CharacterControllerSpawner.Mode characterControllerMode
             , Func<float> getSensitivity, Func<float> getAimingSensitivity
             , IFilterCustomization filter
-            , AbstractQuestControllerClass questController = null
+            , AbstractQuestController questController = null
             , AbstractAchievementControllerClass achievementsController = null
             , bool isYourPlayer = false
             , bool isClientDrone = false
@@ -99,7 +95,7 @@ namespace StayInTarkov.Coop.Players
             player.IsYourPlayer = isYourPlayer;
             player.Position = position;
 
-            InventoryControllerClass inventoryController = player is CoopPlayerClient
+            InventoryController inventoryController = player is CoopPlayerClient
                 ? new CoopInventoryControllerClient(player, profile, false, initialMongoId)
                 : new CoopInventoryController(player, profile, false);
             player.BepInLogger.LogDebug($"{inventoryController.GetType().Name} Instantiated");
@@ -221,7 +217,8 @@ namespace StayInTarkov.Coop.Players
             if (initiatorIsAI)
             {
                 return SITMatchmaking.IsServer;
-            } else
+            }
+            else
             {
                 return initiatorIsMe;
             }
@@ -572,27 +569,27 @@ namespace StayInTarkov.Coop.Players
         private Vector2 LastRotationSent = Vector2.zero;
         private readonly Dictionary<string, float> PendingArmorUpdates = [];
 
-        public override void Proceed(bool withNetwork, Callback<IController> callback, bool scheduled = true)
-        {
-            // Protection
-            if (this is CoopPlayerClient)
-            {
-                base.Proceed(withNetwork, callback, scheduled);
-                return;
-            }
+        //public override void Proceed(bool withNetwork, Callback<IController> callback, bool scheduled = true)
+        //{
+        //    // Protection
+        //    if (this is CoopPlayerClient)
+        //    {
+        //        base.Proceed(withNetwork, callback, scheduled);
+        //        return;
+        //    }
 
-            base.Proceed(withNetwork, callback, scheduled);
+        //    base.Proceed(withNetwork, callback, scheduled);
 
-            // Extra unneccessary protection
-            if (this is CoopPlayer)
-            {
-                PlayerProceedEmptyHandsPacket emptyHandsPacket = new PlayerProceedEmptyHandsPacket(this.ProfileId, withNetwork, scheduled);
-                BepInLogger.LogDebug(emptyHandsPacket.ToJson());
-                GameClient.SendData(emptyHandsPacket.Serialize());
-            }
-        }
+        //    // Extra unneccessary protection
+        //    if (this is CoopPlayer)
+        //    {
+        //        PlayerProceedEmptyHandsPacket emptyHandsPacket = new PlayerProceedEmptyHandsPacket(this.ProfileId, withNetwork, scheduled);
+        //        BepInLogger.LogDebug(emptyHandsPacket.ToJson());
+        //        GameClient.SendData(emptyHandsPacket.Serialize());
+        //    }
+        //}
 
-      
+
 
         public override void Proceed(FoodClass foodDrink, float amount, Callback<IMedsController> callback, int animationVariant, bool scheduled = true)
         {
@@ -633,26 +630,26 @@ namespace StayInTarkov.Coop.Players
             //}
         }
 
-        public override void Proceed(Item item, Callback<IQuickUseController> callback, bool scheduled = true)
+        public override void Proceed(Item item, Callback<IQuickUseItemController> callback, bool scheduled = true)
         {
             BepInLogger.LogDebug($"{nameof(CoopPlayer)}:{nameof(Proceed)}:{nameof(item)}:IQuickUseController");
             base.Proceed(item, callback, scheduled);
         }
 
-        public override void Proceed(MedsClass meds, EBodyPart bodyPart, Callback<IMedsController> callback, int animationVariant, bool scheduled = true)
+        public override void Proceed(MedsClass meds, GStruct375<EBodyPart> bodyParts, Callback<IMedsController> callback, int animationVariant, bool scheduled = true)
         {
             // Protection
             if (this is CoopPlayerClient)
             {
-                base.Proceed(meds, bodyPart, callback, animationVariant, scheduled);
+                base.Proceed(meds, bodyParts, callback, animationVariant, scheduled);
                 return;
             }
 
             var startResource = meds != null && meds.MedKitComponent != null ? meds.MedKitComponent.HpResource : 1;
 
-            BepInLogger.LogDebug($"{nameof(CoopPlayer)}:{nameof(Proceed)}:{nameof(meds)}:{bodyPart}");
-            Func<MedsController> controllerFactory = () => MedsController.smethod_5<MedsController>(this, meds, bodyPart, 1f, animationVariant);
-            new Process<MedsController, IMedsController>(this, controllerFactory, meds).method_0(null, (x) => {
+            Func<MedsController> controllerFactory = () => MedsController.smethod_6<MedsController>(this, meds, bodyParts, 1f, animationVariant);
+            new Process<MedsController, IMedsController>(this, controllerFactory, meds).method_0(null, (x) =>
+            {
                 PostProceedData = new SITPostProceedData { PreviousAmount = startResource, UsedItem = meds, HandsController = x.Value };
                 callback(x);
             }, false);
@@ -663,7 +660,6 @@ namespace StayInTarkov.Coop.Players
                 PlayerProceedMedsPacket medsPacket = new PlayerProceedMedsPacket(this.ProfileId, meds.Id, meds.TemplateId, bodyPart, animationVariant, scheduled, 1f);
                 GameClient.SendData(medsPacket.Serialize());
             }
-
         }
 
         public override void Proceed(GrenadeClass throwWeap, Callback<IGrenadeQuickUseController> callback, bool scheduled = true)
@@ -684,7 +680,7 @@ namespace StayInTarkov.Coop.Players
             GameClient.SendData(packet.Serialize());
         }
 
-     
+
 
         public override void Proceed(Weapon weapon, Callback<IFirearmHandsController> callback, bool scheduled = true)
         {
@@ -716,7 +712,8 @@ namespace StayInTarkov.Coop.Players
         {
             Func<SITKnifeController> controllerFactory = () => KnifeController.smethod_8<SITKnifeController>(this, knife);
             new Process<SITKnifeController, IKnifeController>(this, controllerFactory, knife.Item, fastHide: true)
-                .method_0((IResult result) => {
+                .method_0((IResult result) =>
+                {
 
                     // Check if the Proceed was successful before sending packet
                     if (result.Succeed)
@@ -880,7 +877,7 @@ namespace StayInTarkov.Coop.Players
                 dict.Add("succeed", keyInteractionResult.Succeed);
             }
 
-            PlayerInteractWithDoorPacket packet = new (this.ProfileId);
+            PlayerInteractWithDoorPacket packet = new(this.ProfileId);
             packet.DoorId = door.Id;
             packet.ProcessJson = dict;
 

@@ -100,7 +100,7 @@ namespace StayInTarkov.Coop
 
         public static TraderControllerClass GetPlayerInventoryController(EFT.Player player)
         {
-            var inventoryController = ReflectionHelpers.GetFieldFromTypeByFieldType(player.GetType(), typeof(InventoryControllerClass)).GetValue(player) as TraderControllerClass;
+            var inventoryController = ReflectionHelpers.GetFieldFromTypeByFieldType(player.GetType(), typeof(InventoryController)).GetValue(player) as TraderControllerClass;
             return inventoryController;
         }
 

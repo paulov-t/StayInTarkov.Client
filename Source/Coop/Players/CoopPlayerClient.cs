@@ -1,24 +1,17 @@
 ﻿using BepInEx.Logging;
 using Comfort.Common;
-using Diz.LanguageExtensions;
 using EFT;
 using EFT.Interactive;
 using EFT.InventoryLogic;
 using StayInTarkov.Coop.Components.CoopGameComponents;
-using StayInTarkov.Coop.Controllers;
 using StayInTarkov.Coop.Controllers.HandControllers;
-using StayInTarkov.Coop.Matchmaker;
 using StayInTarkov.Coop.NetworkPacket;
 using StayInTarkov.Coop.NetworkPacket.Player;
 using StayInTarkov.Coop.NetworkPacket.Player.Proceed;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Security.AccessControl;
 using UnityEngine;
-using UnityEngine.Networking;
-using static AHealthController<EFT.HealthSystem.ActiveHealthController.AbstractEffect>;
-using static UnityEngine.SendMouseEvents;
 
 namespace StayInTarkov.Coop.Players
 {
@@ -29,9 +22,9 @@ namespace StayInTarkov.Coop.Players
         public PlayerStatePacket LastState { get; set; }// = new PlayerStatePacket();
         public PlayerStatePacket NewState { get; set; }// = new PlayerStatePacket();
 
-        public ConcurrentQueue<PlayerPostProceedDataSyncPacket> ReplicatedPostProceedData { get; } = new ();
+        public ConcurrentQueue<PlayerPostProceedDataSyncPacket> ReplicatedPostProceedData { get; } = new();
 
-        protected AbstractHealth NetworkHealthController => base.HealthController as AbstractHealth;
+        protected NetworkHealthController NetworkHealthController => base.HealthController as NetworkHealthController;
 
         //public override void InitVoip(EVoipState voipState)
         //{
@@ -53,15 +46,6 @@ namespace StayInTarkov.Coop.Players
 #endif
             base.OnDead(damageType);
             //Singleton<BetterAudio>.Instance.UnsubscribeProtagonist();
-        }
-
-        public override ApplyShot ApplyShot(DamageInfo damageInfo, EBodyPart bodyPartType, EBodyPartColliderType colliderType, EArmorPlateCollider armorPlateCollider, ShotId shotId)
-        {
-#if DEBUGDAMAGE
-            BepInLogger.LogDebug($"{nameof(CoopPlayerClient)}:{nameof(ApplyShot)}:{damageInfo.DamageType}");
-#endif
-
-            return base.ApplyShot(damageInfo, bodyPartType, colliderType, armorPlateCollider, shotId);
         }
 
         public override void ApplyDamageInfo(DamageInfo damageInfo, EBodyPart bodyPartType, EBodyPartColliderType colliderType, float absorbed)
@@ -233,7 +217,7 @@ namespace StayInTarkov.Coop.Players
                     //BepInLogger.LogError($"{nameof(CoopPlayerClient)}:Unable to find {bodyPartPacket.BodyPart} in BodyPartDictionary {bodyPartDictionary.Keys.ToJson()}");
                 }
             }
-               
+
         }
 
         private Dictionary<EBodyPart, BodyPartState> GetBodyPartDictionary(EFT.Player player)
@@ -298,10 +282,10 @@ namespace StayInTarkov.Coop.Players
         {
             base.FixedUpdate();
 
-            if (FPSCamera.Instance == null)
+            if (CameraClass.Instance == null)
                 return;
 
-            var mainCamera = FPSCamera.Instance.Camera;
+            var mainCamera = CameraClass.Instance.Camera;
             if (mainCamera == null)
             {
                 return;
@@ -312,14 +296,14 @@ namespace StayInTarkov.Coop.Players
             var headPosition = this.MainParts[BodyPartType.head].Position;
             var dir = (headPosition - mainCamera.transform.position);
             var distanceFromCamera = Vector3.Distance(startPosition, headPosition);
-            
+
             RaycastHit hit;
             // Does the ray intersect any objects excluding the player layer
             if (Physics.Raycast(startPosition, dir, out hit, Mathf.Infinity, LayerMaskClass.LowPolyColliderLayerMask))
             {
                 _isTeleporting = false;
 
-                foreach (var c in this._hitColliders) 
+                foreach (var c in this._hitColliders)
                 {
                     if (hit.collider == c)
                         return;
@@ -348,7 +332,7 @@ namespace StayInTarkov.Coop.Players
                 //    _raycastHitCube.GetComponent<Collider>().enabled = false;
                 //}
                 //_raycastHitCube.transform.position = hit.point;
-                 
+
                 // If the guy is further than 40m away. Use the Teleportation system.
                 if (NewState != null && distanceFromCamera > 40)
                 {
@@ -369,7 +353,7 @@ namespace StayInTarkov.Coop.Players
                 //GameObject.Destroy(_raycastHitCube);
             }
 
-              
+
         }
 
         bool _isTeleporting = false;
@@ -377,7 +361,7 @@ namespace StayInTarkov.Coop.Players
 
         public void InterpolateOrTeleport()
         {
-            if(!_isTeleporting)
+            if (!_isTeleporting)
                 Interpolate();
         }
 
@@ -400,6 +384,9 @@ namespace StayInTarkov.Coop.Players
 
             if (LastState == null)
                 LastState = NewState;
+
+            if (_isTeleporting)
+                return;
 
             var InterpolationRatio = Time.deltaTime * 5;
 
@@ -468,6 +455,8 @@ namespace StayInTarkov.Coop.Players
 
             if (LastState == null) return;
 
+            if (_isTeleporting) return;
+
             Vector3 lerpedMovement = Vector3.Lerp(MovementContext.TransformPosition, NewState.Position, Time.deltaTime * 1.33f);
             CharacterController.Move((lerpedMovement + MovementContext.PlatformMotion) - MovementContext.TransformPosition, Time.deltaTime);
 
@@ -484,15 +473,18 @@ namespace StayInTarkov.Coop.Players
             InterpolateOrTeleport();
         }
 
-        public override void OnSkillExperienceChanged(AbstractSkill skill)
+
+        public override void OnSkillExperienceChanged(AbstractBaseSkill skill)
         {
         }
 
-        public override void OnSkillLevelChanged(AbstractSkill skill)
+
+        public override void OnSkillLevelChanged(AbstractBaseSkill skill)
         {
         }
 
-        public override void OnWeaponMastered(MasterSkill masterSkill)
+
+        public override void OnWeaponMastered(MasterSkillClass masterSkill)
         {
         }
 
@@ -529,7 +521,7 @@ namespace StayInTarkov.Coop.Players
             }
 
             BepInLogger.LogDebug($"{nameof(CoopPlayerClient)}:{nameof(DropCurrentController)}");
-            
+
             base.DropCurrentController(callback, fastDrop, nextControllerItem);
 
 
@@ -559,53 +551,6 @@ namespace StayInTarkov.Coop.Players
                 }
             }
         }
-
-
-        public bool RemoveItem(Item item)
-        {
-            TraderControllerClass invController = this._inventoryController;
-            IOperationResult value;
-            Error error;
-
-            if(item.Owner == null)
-            {
-                ReflectionHelpers.SetFieldOrPropertyFromInstance(item, "Owner", invController);
-            }
-
-            try
-            {
-                if (item.StackObjectsCount > 1)
-                {
-                    var sOperationResult = ItemMovementHandler.SplitToNowhere(item, 1, invController, invController, simulate: false);
-                    value = sOperationResult.Value;
-                    error = sOperationResult.Error;
-                }
-                else
-                {
-                    global::SOperationResult12<DiscardResult> sOperationResult2 = ItemMovementHandler.Discard(item, invController, false, false);
-                    value = sOperationResult2.Value;
-                    error = sOperationResult2.Error;
-                }
-                if (error != null)
-                {
-                    BepInLogger.LogError($"Couldn't remove item: {error}");
-                    return false;
-                }
-                if (item.Owner == null)
-                {
-                    ReflectionHelpers.SetFieldOrPropertyFromInstance(item, "Owner", invController);
-                }
-                value.RaiseEvents(invController, CommandStatus.Begin);
-                value.RaiseEvents(invController, CommandStatus.Succeed);
-            }
-            catch (Exception)
-            {
-
-            }
-            return true;
-        }
-
-
 
 
         public override void ReceiveSay(EPhraseTrigger trigger, int index, ETagStatus mask, bool aggressive)
@@ -639,11 +584,11 @@ namespace StayInTarkov.Coop.Players
 
         public override void Proceed(KnifeComponent knife, Callback<IQuickKnifeKickController> callback, bool scheduled = true)
         {
-            Func<QuickKnifeKickController> controllerFactory = () => QuickKnifeKickController.smethod_8<QuickKnifeKickController>(this, knife);
-            Process<QuickKnifeKickController, IQuickKnifeKickController> process = new Process<QuickKnifeKickController, IQuickKnifeKickController>(this, controllerFactory, knife.Item, fastHide: true, AbstractProcess.Completion.Sync, AbstractProcess.Confirmation.Succeed, skippable: false);
+            Func<SITQuickKnifeKickController> controllerFactory = () => QuickKnifeKickController.smethod_8<SITQuickKnifeKickController>(knife, this);
+            Process<SITQuickKnifeKickController, IQuickKnifeKickController> process = new Process<SITQuickKnifeKickController, IQuickKnifeKickController>(this, controllerFactory, knife.Item, fastHide: true, AbstractProcess.Completion.Sync, AbstractProcess.Confirmation.Succeed, skippable: false);
             Action confirmCallback = delegate
             {
-                
+
             };
             process.method_0(delegate (IResult result)
             {
@@ -654,21 +599,18 @@ namespace StayInTarkov.Coop.Players
             }, callback, scheduled);
         }
 
-        public override void Proceed(GrenadeClass throwWeap, Callback<IThrowableCallback> callback, bool scheduled = true)
+        public override void Proceed(GrenadeClass throwWeap, Callback<IHandsThrowController> callback, bool scheduled = true)
         {
-            Func<GrenadeController> controllerFactory = () => GrenadeController.smethod_8<GrenadeController>(this, throwWeap);
-            new Process<GrenadeController, IThrowableCallback>(this, controllerFactory, throwWeap).method_0(null, callback, scheduled);
-        }
-
-        public override void Proceed(bool withNetwork, Callback<IController> callback, bool scheduled = true)
-        {
-            Func<EmptyHandsController> controllerFactory = () => EmptyHandsController.smethod_5<EmptyHandsController>(this);
-            new Process<EmptyHandsController, IController>(this, controllerFactory, null).method_0(null, callback, scheduled);
+            Func<GrenadeHandsController> controllerFactory = () => GrenadeHandsController.smethod_9<GrenadeHandsController>(this, throwWeap);
+            new Process<GrenadeHandsController, IHandsThrowController>(this, controllerFactory, throwWeap).method_0(null, callback, scheduled);
         }
 
         public override void Proceed(FoodClass foodDrink, float amount, Callback<IMedsController> callback, int animationVariant, bool scheduled = true)
         {
-            Func<MedsController> controllerFactory = () => MedsController.smethod_5<MedsController>(this, foodDrink, EBodyPart.Head, amount, animationVariant);
+            GStruct375<EBodyPart> bodyParts = default(GStruct375<EBodyPart>);
+            bodyParts.Add(EBodyPart.Head);
+
+            Func<MedsController> controllerFactory = () => MedsController.smethod_6<MedsController>(this, foodDrink, bodyParts, amount, animationVariant);
             new Process<MedsController, IMedsController>(this, controllerFactory, foodDrink).method_0(null, callback, scheduled);
         }
 

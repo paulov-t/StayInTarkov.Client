@@ -2,17 +2,9 @@
 using EFT;
 using EFT.InventoryLogic;
 using StayInTarkov.Coop.Components.CoopGameComponents;
-using StayInTarkov.Coop.NetworkPacket.Player.Health;
 using StayInTarkov.Coop.Players;
-using StayInTarkov.Spawners;
-using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
-using System.Threading.Tasks;
 using UnityEngine;
 using static StayInTarkov.Networking.SITSerialization;
 
@@ -66,7 +58,7 @@ namespace StayInTarkov.Coop.NetworkPacket.Player
                 writer.Write(SourceId);
 
             writer.Write(!string.IsNullOrEmpty(AggressorProfileId));
-            if(!string.IsNullOrEmpty(AggressorProfileId))
+            if (!string.IsNullOrEmpty(AggressorProfileId))
             {
                 writer.Write(AggressorProfileId);
                 writer.Write(AggressorWeaponId);

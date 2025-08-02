@@ -30,9 +30,7 @@ using StayInTarkov.Coop.Components;
 using StayInTarkov.Coop.Components.CoopGameComponents;
 using StayInTarkov.Coop.FreeCamera;
 using StayInTarkov.Coop.Matchmaker;
-using StayInTarkov.Coop.NetworkPacket.Player;
 using StayInTarkov.Coop.NetworkPacket.Raid;
-using StayInTarkov.Coop.NetworkPacket.World;
 using StayInTarkov.Coop.Players;
 //using StayInTarkov.Core.Player;
 using StayInTarkov.Networking;
@@ -46,7 +44,6 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.LowLevel;
 using UnityEngine.PlayerLoop;
-using UnityEngine.Profiling;
 
 namespace StayInTarkov.Coop.SITGameModes
 {
@@ -148,7 +145,7 @@ namespace StayInTarkov.Coop.SITGameModes
             //location.OfflineOldSpawn = true;
             //location.OldSpawn = true;
 
-            CoopSITGame coopGame = 
+            CoopSITGame coopGame =
                 smethod_0<CoopSITGame>(inputTree, profile, backendDateTime, insurance, menuUI, commonUI, preloaderUI, gameUI, location, timeAndWeather, wavesSettings, dateTime
                 , callback, fixedDeltaTime, updateQueue, backEndSession, new TimeSpan?(sessionTime));
 
@@ -196,7 +193,7 @@ namespace StayInTarkov.Coop.SITGameModes
             {
                 case ESITProtocol.RelayTcp:
                     coopGame.GameClient = coopGame.GetOrAddComponent<GameClientTCPRelay>();
-                   
+
                     break;
                 case ESITProtocol.PeerToPeerUdp:
                     if (SITMatchmaking.IsServer)
@@ -206,7 +203,7 @@ namespace StayInTarkov.Coop.SITGameModes
                     break;
                 default:
                     throw new Exception("Unknown SIT Protocol used!");
-                   
+
             }
 
             return coopGame;
@@ -633,7 +630,7 @@ namespace StayInTarkov.Coop.SITGameModes
         public override async Task<LocalPlayer> vmethod_2(int playerId, Vector3 position, Quaternion rotation, string layerName, string prefix, EPointOfView pointOfView, Profile profile, bool aiControl, EUpdateQueue updateQueue, EFT.Player.EUpdateMode armsUpdateMode, EFT.Player.EUpdateMode bodyUpdateMode, CharacterControllerSpawner.Mode characterControllerMode, Func<float> getSensitivity, Func<float> getAimingSensitivity, IStatisticsManager statisticsManager, AbstractQuestControllerClass questController, AbstractAchievementControllerClass achievementsController)
         {
             // Send Connect Command to Relay
-            switch(SITMatchmaking.SITProtocol)
+            switch (SITMatchmaking.SITProtocol)
             {
                 case ESITProtocol.RelayTcp:
                     JObject j = new JObject();
@@ -644,7 +641,7 @@ namespace StayInTarkov.Coop.SITGameModes
                     GameClient.SendData(Encoding.UTF8.GetBytes(j.ToString()));
                     break;
             }
-           
+
 
 
             spawnPoints = SpawnPoints.CreateFromScene(DateTime.Now, Location_0.SpawnPointParams);
@@ -814,7 +811,7 @@ namespace StayInTarkov.Coop.SITGameModes
             {
                 System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew(); // Start the stopwatch immediately.
 
-               
+
 
                 do
                 {
@@ -1007,7 +1004,8 @@ namespace StayInTarkov.Coop.SITGameModes
                     case EBotAmount.Horde:
                         MaxBotCount = (int)Math.Floor(MaxBotCount * 1.25);
                         break;
-                };
+                }
+                ;
 
                 int numberOfBots = shouldSpawnBots ? MaxBotCount : 0;
                 Logger.LogDebug($"Max Number of Bots: {numberOfBots}");
@@ -1093,7 +1091,7 @@ namespace StayInTarkov.Coop.SITGameModes
                 if (nonWavesSpawnScenario_0 != null)
                     nonWavesSpawnScenario_0.Run();
 
-                if(wavesSpawnScenario_0 != null)
+                if (wavesSpawnScenario_0 != null)
                     wavesSpawnScenario_0.Run();
 
             }
@@ -1425,7 +1423,8 @@ namespace StayInTarkov.Coop.SITGameModes
             Logger.LogDebug("CoopGame:Dispose()");
             StartCoroutine(DisposingCo());
 
-            foreach (ExfiltrationPoint exfiltrationPoint in ExfiltrationControllerClass.Instance.EligiblePoints(Profile_0)) {
+            foreach (ExfiltrationPoint exfiltrationPoint in ExfiltrationControllerClass.Instance.EligiblePoints(Profile_0))
+            {
                 exfiltrationPoint.OnStartExtraction -= ExfiltrationPoint_OnStartExtraction;
                 exfiltrationPoint.OnCancelExtraction -= ExfiltrationPoint_OnCancelExtraction;
                 exfiltrationPoint.OnStatusChanged -= ExfiltrationPoint_OnStatusChanged;
@@ -1461,7 +1460,7 @@ namespace StayInTarkov.Coop.SITGameModes
             return;
         }
 
-        public async Task Run(BotControllerSettings botsSettings, string backendUrl, InventoryControllerClass inventoryController, Callback runCallback)
+        public async Task Run(BotControllerSettings botsSettings, string backendUrl, InventoryController inventoryController, Callback runCallback)
         {
             Logger.LogDebug(nameof(Run));
 
@@ -1524,7 +1523,7 @@ namespace StayInTarkov.Coop.SITGameModes
 
             }
         }
-       
+
 
         public async Task SpawnLoot(LocationSettingsClass.Location location)
         {
@@ -1543,7 +1542,7 @@ namespace StayInTarkov.Coop.SITGameModes
                     PlayerLoopSystem playerLoopSystem = default(PlayerLoopSystem);
                     var index = 0;
                     //ReflectionHelpers.GetMethodForType(parentPlayerLoopSystemType, "FindParentPlayerLoopSystem").Invoke(null, new object[] { currentPlayerLoop, typeof(EarlyUpdate.UpdateTextureStreamingManager), playerLoopSystem, index });
-                    
+
                     // TODO: Remap or figure out a way to avoid this
                     GClass572.FindParentPlayerLoopSystem(currentPlayerLoop, typeof(EarlyUpdate.UpdateTextureStreamingManager), out playerLoopSystem, out index);
                     PlayerLoopSystem[] array2 = new PlayerLoopSystem[playerLoopSystem.subSystemList.Length];

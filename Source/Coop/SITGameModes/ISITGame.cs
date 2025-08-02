@@ -41,7 +41,7 @@ namespace StayInTarkov.Coop.SITGameModes
 
         public IGameClient GameClient { get; }
 
-        public Task Run(BotControllerSettings botsSettings, string backendUrl, InventoryControllerClass inventoryController, Callback runCallback);
+        public Task Run(BotControllerSettings botsSettings, string backendUrl, InventoryController inventoryController, Callback runCallback);
 
 
         //Task WaitForPlayersToSpawn();

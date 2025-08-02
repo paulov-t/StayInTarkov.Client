@@ -1,15 +1,8 @@
 ﻿using BepInEx.Logging;
-using Comfort.Common;
 using EFT.InventoryLogic;
-using EFT.UI;
 using StayInTarkov.Coop.NetworkPacket.Player.Weapons;
-using StayInTarkov.Coop.NetworkPacket.Player.Weapons.Knife;
 using StayInTarkov.Networking;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using static EFT.Player;
 
 namespace StayInTarkov.Coop.Controllers.HandControllers
@@ -22,12 +15,6 @@ namespace StayInTarkov.Coop.Controllers.HandControllers
         {
             BepInLogger.LogDebug($"{nameof(SITQuickKnifeKickController)}:{nameof(Spawn)}");
             base.Spawn(animationSpeed, callback);
-        }
-
-        public override void Execute(IOperation1 operation, Callback callback)
-        {
-            BepInLogger.LogDebug($"{nameof(SITQuickKnifeKickController)}:{nameof(Execute)}");
-            base.Execute(operation, callback);
         }
 
         public override void Drop(float animationSpeed, Action callback, bool fastDrop = false, Item nextControllerItem = null)
