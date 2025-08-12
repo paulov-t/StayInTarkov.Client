@@ -1,12 +1,8 @@
 ﻿using EFT.InventoryLogic;
 using StayInTarkov.Coop.Players;
 using StayInTarkov.Networking;
-using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace StayInTarkov.Coop.NetworkPacket.Player.Weapons
 {
@@ -14,16 +10,16 @@ namespace StayInTarkov.Coop.NetworkPacket.Player.Weapons
     {
         public string[] AmmoIds { get; set; }
 
-        public GridItemAddress GridItemAddress { get; set; }
+        public ItemAddress GridItemAddress { get; set; }
 
 
         public ReloadBarrelsPacket() : base("", nameof(ReloadBarrelsPacket)) { }
 
-        public ReloadBarrelsPacket(string profileId, string[] ammoIds, GridItemAddress gridItemAddress) : base(profileId, nameof(ReloadBarrelsPacket))
+        public ReloadBarrelsPacket(string profileId, string[] ammoIds, ItemAddress gridItemAddress) : base(profileId, nameof(ReloadBarrelsPacket))
         {
             ProfileId = profileId;
             AmmoIds = ammoIds;
-            GridItemAddress = gridItemAddress;  
+            GridItemAddress = gridItemAddress;
         }
 
         public override byte[] Serialize()
@@ -70,7 +66,7 @@ namespace StayInTarkov.Coop.NetworkPacket.Player.Weapons
                 return this;
             }
 
-            GridItemAddress = itemController.ToGridItemAddress(gridItemAddressDescriptor);
+            GridItemAddress = itemController.ToItemAddress(gridItemAddressDescriptor);
 
             return this;
         }

@@ -4,10 +4,10 @@
  */
 
 
-using Comfort.Common;
 using EFT;
 using EFT.Bots;
 using EFT.Interactive;
+using EFT.InventoryLogic;
 using StayInTarkov.Networking;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -41,7 +41,7 @@ namespace StayInTarkov.Coop.SITGameModes
 
         public IGameClient GameClient { get; }
 
-        public Task Run(BotControllerSettings botsSettings, string backendUrl, InventoryControllerClass inventoryController, Callback runCallback);
+        public Task Run(BotControllerSettings botsSettings, string backendUrl, InventoryController inventoryController);
 
         public bool GameWorldStarted { get; set; }
         //Task WaitForPlayersToSpawn();

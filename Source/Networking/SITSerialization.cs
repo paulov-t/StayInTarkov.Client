@@ -1,5 +1,4 @@
-﻿using ComponentAce.Compression.Libs.zlib;
-using EFT;
+﻿using EFT;
 using LiteNetLib.Utils;
 using StayInTarkov.Coop.NetworkPacket;
 using System.IO;
@@ -65,38 +64,33 @@ namespace StayInTarkov.Networking
 
         public class PhysicalUtils
         {
-            public static void Serialize(NetDataWriter writer, PhysicalStamina physicalStamina)
+            public static void Serialize(NetDataWriter writer, Physical.PhysicalStamina physicalStamina)
             {
                 writer.Put(physicalStamina.StaminaExhausted);
                 writer.Put(physicalStamina.OxygenExhausted);
                 writer.Put(physicalStamina.HandsExhausted);
             }
 
-            public static void Serialize(BinaryWriter writer, PhysicalStamina physicalStamina)
+            public static void Serialize(BinaryWriter writer, Physical.PhysicalStamina physicalStamina)
             {
                 writer.Write(physicalStamina.StaminaExhausted);
                 writer.Write(physicalStamina.OxygenExhausted);
                 writer.Write(physicalStamina.HandsExhausted);
             }
 
-            public static PhysicalStamina Deserialize(NetDataReader reader)
+            public static Physical.PhysicalStamina Deserialize(NetDataReader reader)
             {
-                return new PhysicalStamina() { StaminaExhausted = reader.GetBool(), OxygenExhausted = reader.GetBool(), HandsExhausted = reader.GetBool() };
+                return new Physical.PhysicalStamina() { StaminaExhausted = reader.GetBool(), OxygenExhausted = reader.GetBool(), HandsExhausted = reader.GetBool() };
             }
 
-            public static PhysicalStamina Deserialize(BinaryReader reader)
+            public static Physical.PhysicalStamina Deserialize(BinaryReader reader)
             {
-                return new PhysicalStamina() { StaminaExhausted = reader.ReadBoolean(), OxygenExhausted = reader.ReadBoolean(), HandsExhausted = reader.ReadBoolean() };
+                return new Physical.PhysicalStamina() { StaminaExhausted = reader.ReadBoolean(), OxygenExhausted = reader.ReadBoolean(), HandsExhausted = reader.ReadBoolean() };
             }
         }
 
         public static class AddressUtils
         {
-            public static void SerializeGridItemAddressDescriptor(NetDataWriter writer, GridItemAddressDescriptor gridItemAddressDescriptor)
-            {
-                SerializeLocationInGrid(writer, gridItemAddressDescriptor.LocationInGrid);
-                SerializeContainerDescriptor(writer, gridItemAddressDescriptor.Container);
-            }
 
             public static void SerializeGridItemAddressDescriptor(BinaryWriter writer, GridItemAddressDescriptor gridItemAddressDescriptor)
             {
@@ -104,43 +98,10 @@ namespace StayInTarkov.Networking
                 SerializeContainerDescriptor(writer, gridItemAddressDescriptor.Container);
             }
 
-            public static GridItemAddressDescriptor DeserializeGridItemAddressDescriptor(NetDataReader reader)
-            {
-                return new GridItemAddressDescriptor()
-                {
-                    LocationInGrid = DeserializeLocationInGrid(reader),
-                    Container = DeserializeContainerDescriptor(reader)
-                };
-            }
-
-            public static GridItemAddressDescriptor DeserializeGridItemAddressDescriptor(BinaryReader reader)
-            {
-                return new GridItemAddressDescriptor()
-                {
-                    LocationInGrid = DeserializeLocationInGrid(reader),
-                    Container = DeserializeContainerDescriptor(reader)
-                };
-            }
-
-            public static void SerializeContainerDescriptor(NetDataWriter writer, ContainerDescriptor containerDescriptor)
-            {
-                writer.Put(containerDescriptor.ParentId);
-                writer.Put(containerDescriptor.ContainerId);
-            }
-
             public static void SerializeContainerDescriptor(BinaryWriter writer, ContainerDescriptor containerDescriptor)
             {
                 writer.Write(containerDescriptor.ParentId);
                 writer.Write(containerDescriptor.ContainerId);
-            }
-
-            public static ContainerDescriptor DeserializeContainerDescriptor(NetDataReader reader)
-            {
-                return new ContainerDescriptor()
-                {
-                    ParentId = reader.GetString(),
-                    ContainerId = reader.GetString(),
-                };
             }
 
             public static ContainerDescriptor DeserializeContainerDescriptor(BinaryReader reader)
@@ -152,49 +113,11 @@ namespace StayInTarkov.Networking
                 };
             }
 
-            //public static void SerializeItemInGridDescriptor(NetDataWriter writer, ItemInGridDescriptor itemInGridDescriptor)
-            //{
-            //    GClass1040 polyWriter = new();
-            //    SerializeLocationInGrid(writer, itemInGridDescriptor.Location);
-            //    SerializeItemDescriptor(polyWriter, itemInGridDescriptor.Item);
-            //    writer.Put(polyWriter.ToArray());
-            //}
-
-            //public static ItemInGridDescriptor DeserializeItemInGridDescriptor(NetDataReader reader)
-            //{
-            //    GClass1035 polyReader = new(reader.RawData);
-            //    return new ItemInGridDescriptor()
-            //    {
-            //        Location = DeserializeLocationInGrid(reader),
-            //        Item = DeserializeItemDescriptor(polyReader)
-            //    };
-            //}
-
-            public static void SerializeLocationInGrid(NetDataWriter writer, LocationInGrid locationInGrid)
-            {
-                writer.Put(locationInGrid.x);
-                writer.Put(locationInGrid.y);
-                writer.Put((int)locationInGrid.r);
-                writer.Put(locationInGrid.isSearched);
-            }
-
             public static void SerializeLocationInGrid(BinaryWriter writer, LocationInGrid locationInGrid)
             {
                 writer.Put(locationInGrid.x);
                 writer.Put(locationInGrid.y);
                 writer.Put((int)locationInGrid.r);
-                writer.Put(locationInGrid.isSearched);
-            }
-
-            public static LocationInGrid DeserializeLocationInGrid(NetDataReader reader)
-            {
-                return new LocationInGrid()
-                {
-                    x = reader.GetInt(),
-                    y = reader.GetInt(),
-                    r = (ItemRotation)reader.GetInt(),
-                    isSearched = reader.GetBool()
-                };
             }
 
             public static LocationInGrid DeserializeLocationInGrid(BinaryReader reader)
@@ -203,200 +126,8 @@ namespace StayInTarkov.Networking
                 {
                     x = reader.GetInt(),
                     y = reader.GetInt(),
-                    r = (ItemRotation)reader.GetInt(),
-                    isSearched = reader.GetBool()
+                    r = (ItemRotation)reader.GetInt()
                 };
-            }
-
-            //public static void SerializeItemDescriptor(GClass1040 writer, ItemDescriptor itemDescriptor)
-            //{
-            //    writer.WriteString(itemDescriptor.Id);
-            //    writer.WriteString(itemDescriptor.TemplateId);
-            //    writer.WriteInt(itemDescriptor.StackCount);
-            //    writer.WriteBool(itemDescriptor.SpawnedInSession);
-            //    writer.WriteByte(itemDescriptor.ActiveCamora);
-            //    writer.WriteBool(itemDescriptor.IsUnderBarrelDeviceActive);
-            //    for (int i = 0; i < itemDescriptor.Components.Count; i++)
-            //    {
-            //        writer.WritePolymorph(itemDescriptor.Components[i]);
-            //    }
-            //    writer.WriteInt(itemDescriptor.Slots.Count);
-            //    for (int j = 0; j < itemDescriptor.Slots.Count; j++)
-            //    {
-            //        writer.WriteEFTSlotDescriptor(itemDescriptor.Slots[j]);
-            //    }
-            //    writer.WriteInt(itemDescriptor.ShellsInWeapon.Count);
-            //    for (int k = 0; k < itemDescriptor.ShellsInWeapon.Count; k++)
-            //    {
-            //        writer.WriteEFTShellTemplateDescriptor(itemDescriptor.ShellsInWeapon[k]);
-            //    }
-            //    writer.WriteInt(itemDescriptor.ShellsInUnderbarrelWeapon.Count);
-            //    for (int l = 0; l < itemDescriptor.ShellsInUnderbarrelWeapon.Count; l++)
-            //    {
-            //        writer.WriteEFTShellTemplateDescriptor(itemDescriptor.ShellsInUnderbarrelWeapon[l]);
-            //    }
-            //    writer.WriteInt(itemDescriptor.Grids.Count);
-            //    for (int m = 0; m < itemDescriptor.Grids.Count; m++)
-            //    {
-            //        writer.WriteEFTGridDescriptor(itemDescriptor.Grids[m]);
-            //    }
-            //    writer.WriteInt(itemDescriptor.StackSlots.Count);
-            //    for (int n = 0; n < itemDescriptor.StackSlots.Count; n++)
-            //    {
-            //        writer.WriteEFTStackSlotDescriptor(itemDescriptor.StackSlots[n]);
-            //    }
-            //    writer.WriteInt(itemDescriptor.Malfunction.Count);
-            //    for (int num = 0; num < itemDescriptor.Malfunction.Count; num++)
-            //    {
-            //        writer.WriteEFTMalfunctionDescriptor(itemDescriptor.Malfunction[num]);
-            //    }
-            //}
-
-            //public static ItemDescriptor DeserializeItemDescriptor(GClass1035 reader)
-            //{
-            //    ItemDescriptor itemDescriptor = new();
-            //    itemDescriptor.Id = reader.ReadString();
-            //    itemDescriptor.TemplateId = reader.ReadString();
-            //    itemDescriptor.StackCount = reader.ReadInt();
-            //    itemDescriptor.SpawnedInSession = reader.ReadBool();
-            //    itemDescriptor.ActiveCamora = reader.ReadByte();
-            //    itemDescriptor.IsUnderBarrelDeviceActive = reader.ReadBool();
-            //    int num = reader.ReadInt();
-            //    itemDescriptor.Components = new List<AbstractDescriptor2>(num);
-            //    for (int i = 0; i < num; i++)
-            //    {
-            //        itemDescriptor.Components.Add(reader.ReadPolymorph<AbstractDescriptor2>());
-            //    }
-            //    int num2 = reader.ReadInt();
-            //    itemDescriptor.Slots = new List<SlotDescriptor>(num2);
-            //    for (int j = 0; j < num2; j++)
-            //    {
-            //        itemDescriptor.Slots.Add(reader.ReadEFTSlotDescriptor());
-            //    }
-            //    int num3 = reader.ReadInt();
-            //    itemDescriptor.ShellsInWeapon = new List<ShellTemplateDescriptor>(num3);
-            //    for (int k = 0; k < num3; k++)
-            //    {
-            //        itemDescriptor.ShellsInWeapon.Add(reader.ReadEFTShellTemplateDescriptor());
-            //    }
-            //    int num4 = reader.ReadInt();
-            //    itemDescriptor.ShellsInUnderbarrelWeapon = new List<ShellTemplateDescriptor>(num4);
-            //    for (int l = 0; l < num4; l++)
-            //    {
-            //        itemDescriptor.ShellsInUnderbarrelWeapon.Add(reader.ReadEFTShellTemplateDescriptor());
-            //    }
-            //    int num5 = reader.ReadInt();
-            //    itemDescriptor.Grids = new List<GridDescriptor>(num5);
-            //    for (int m = 0; m < num5; m++)
-            //    {
-            //        itemDescriptor.Grids.Add(reader.ReadEFTGridDescriptor());
-            //    }
-            //    int num6 = reader.ReadInt();
-            //    itemDescriptor.StackSlots = new List<StackSlotDescriptor>(num6);
-            //    for (int n = 0; n < num6; n++)
-            //    {
-            //        itemDescriptor.StackSlots.Add(reader.ReadEFTStackSlotDescriptor());
-            //    }
-            //    int num7 = reader.ReadInt();
-            //    itemDescriptor.Malfunction = new List<MalfunctionDescriptor>(num7);
-            //    for (int num8 = 0; num8 < num7; num8++)
-            //    {
-            //        itemDescriptor.Malfunction.Add(reader.ReadEFTMalfunctionDescriptor());
-            //    }
-            //    return itemDescriptor;
-            //}
-
-            public static void SerializeSlotItemAddressDescriptor(NetDataWriter writer, SlotItemAddressDescriptor slotItemAddressDescriptor)
-            {
-                SerializeContainerDescriptor(writer, slotItemAddressDescriptor.Container);
-            }
-
-            public static SlotItemAddressDescriptor DeserializeSlotItemAddressDescriptor(NetDataReader reader)
-            {
-                return new SlotItemAddressDescriptor()
-                {
-                    Container = DeserializeContainerDescriptor(reader)
-                };
-            }
-
-            public static void SerializeStackSlotItemAddressDescriptor(NetDataWriter writer, StackSlotItemAddressDescriptor stackSlotItemAddressDescriptor)
-            {
-                SerializeContainerDescriptor(writer, stackSlotItemAddressDescriptor.Container);
-            }
-
-            public static StackSlotItemAddressDescriptor DeserializeStackSlotItemAddressDescriptor(NetDataReader reader)
-            {
-                return new StackSlotItemAddressDescriptor()
-                {
-                    Container = DeserializeContainerDescriptor(reader)
-                };
-            }
-        }
-
-        //// Do not use
-        //public class PlayerUtils
-        //{
-        //    public static void SerializeProfile(NetDataWriter writer, Profile profile)
-        //    {
-        //        byte[] profileBytes = SimpleZlib.CompressToBytes(profile.ToJson(), 9, null);
-        //        writer.Put(profileBytes);
-        //        EFT.UI.ConsoleScreen.Log(profileBytes.Length.ToString());
-        //        Profile profile2 = SimpleZlib.Decompress(profileBytes, null).ParseJsonTo<Profile>();
-        //        EFT.UI.ConsoleScreen.Log(profile2.ProfileId);
-        //    }
-
-        //    public static Profile DeserializeProfile(byte[] profileBytes)
-        //    {
-        //        Profile profile = SimpleZlib.Decompress(profileBytes, null).ParseJsonTo<Profile>();
-        //        EFT.UI.ConsoleScreen.Log(profile.ToString());
-        //        return profile;
-        //    }
-
-        //    public static void SerializeInventory(NetDataWriter writer, Inventory inventory)
-        //    {
-        //        InventoryDescriptor inventoryDescriptor = new InventoryDescriptor()
-        //        {
-        //            Equipment = GClass1463.SerializeItem(inventory.Equipment),
-        //            Stash = GClass1463.SerializeItem(inventory.Stash),
-        //            QuestRaidItems = GClass1463.SerializeItem(inventory.QuestRaidItems),
-        //            QuestStashItems = GClass1463.SerializeItem(inventory.QuestStashItems),
-        //            SortingTable = GClass1463.SerializeItem(inventory.SortingTable),
-        //            FastAccess = GClass1463.SerializeFastAccess(inventory.FastAccess),
-        //            DiscardLimits = GClass1463.SerializeDiscardLimits(inventory.DiscardLimits)
-        //        };
-        //        GClass1040 polyWriter = new();
-        //        polyWriter.WriteEFTInventoryDescriptor(inventoryDescriptor);
-        //        writer.Put(polyWriter.ToArray());
-        //    }
-
-        //    public static Inventory DeserializeInventory(byte[] inventoryBytes)
-        //    {
-        //        GClass1035 polyReader = new(inventoryBytes);
-        //        Inventory inventory = GClass1463.DeserializeInventory(Singleton<ItemFactory>.Instance, polyReader.ReadEFTInventoryDescriptor());
-        //        return inventory;
-        //    }
-        //}
-
-        public struct PlayerInfoPacket()
-        {
-            public int ProfileLength { get; set; }
-            public Profile Profile { get; set; }
-
-            public static void Serialize(NetDataWriter writer, PlayerInfoPacket packet)
-            {
-                byte[] profileBytes = SimpleZlib.CompressToBytes(packet.Profile.ToJson(), 9, null);
-                writer.Put(profileBytes.Length);
-                writer.Put(profileBytes);
-            }
-
-            public static PlayerInfoPacket Deserialize(NetDataReader reader)
-            {
-                PlayerInfoPacket packet = new();
-                packet.ProfileLength = reader.GetInt();
-                byte[] profileBytes = new byte[packet.ProfileLength];
-                reader.GetBytes(profileBytes, packet.ProfileLength);
-                packet.Profile = SimpleZlib.Decompress(profileBytes, null).ParseJsonTo<Profile>();
-                return packet;
             }
         }
 
@@ -443,39 +174,6 @@ namespace StayInTarkov.Networking
         {
             public int Amount { get; set; }
             public LightsStates[] LightStates { get; set; }
-            public static HeadLightsPacket Deserialize(NetDataReader reader)
-            {
-                HeadLightsPacket packet = new();
-                packet.Amount = reader.GetInt();
-                if (packet.Amount > 0)
-                {
-                    packet.LightStates = new LightsStates[packet.Amount];
-                    for (int i = 0; i < packet.Amount; i++)
-                    {
-                        packet.LightStates[i] = new()
-                        {
-                            Id = reader.GetString(),
-                            IsActive = reader.GetBool(),
-                            LightMode = reader.GetInt()
-                        };
-                    }
-                }
-                return packet;
-            }
-
-            public static void Serialize(NetDataWriter writer, HeadLightsPacket packet)
-            {
-                writer.Put(packet.Amount);
-                if (packet.Amount > 0)
-                {
-                    for (int i = 0; i < packet.Amount; i++)
-                    {
-                        writer.Put(packet.LightStates[i].Id);
-                        writer.Put(packet.LightStates[i].IsActive);
-                        writer.Put(packet.LightStates[i].LightMode);
-                    }
-                }
-            }
         }
 
         public struct ScopeStatesPacket
@@ -1039,7 +737,7 @@ namespace StayInTarkov.Networking
             }
         }
 
-       
+
 
         public struct ContainerInteractionPacket
         {
@@ -1201,7 +899,7 @@ namespace StayInTarkov.Networking
             }
         }
 
-       
+
 
         public enum EProceedType
         {

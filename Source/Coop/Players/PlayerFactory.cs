@@ -1,24 +1,17 @@
-﻿using EFT;
-using EFT.HealthSystem;
-using StayInTarkov.Coop.Controllers.CoopInventory;
-using StayInTarkov.Coop.Controllers;
+﻿using Comfort.Common;
+using EFT;
+using EFT.InventoryLogic;
 //using StayInTarkov.Core.Player;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
-using UnityEngine.Profiling;
-using static EFT.Player;
 using UnityEngine;
-using EFT.InventoryLogic;
-using Comfort.Common;
+using static EFT.Player;
 
 namespace StayInTarkov.Coop.Players
 {
     internal class PlayerFactory
     {
-        public static QuestController GetQuestController(EFT.Profile profile, InventoryControllerClass inventoryController)
+        public static QuestController GetQuestController(EFT.Profile profile, InventoryController inventoryController)
         {
             var questController = new QuestController(profile, inventoryController, StayInTarkovHelperConstants.BackEndSession, true);
             questController.Init();
@@ -41,7 +34,7 @@ namespace StayInTarkov.Coop.Players
             return statsManager;
         }
 
-        public static AchievementControllerClass GetAchievementController(EFT.Profile profile, InventoryControllerClass inventoryController)
+        public static AchievementControllerClass GetAchievementController(EFT.Profile profile, InventoryController inventoryController)
         {
             var aController = new AchievementControllerClass(profile, inventoryController, StayInTarkovHelperConstants.BackEndSession, true);
             aController.Init();

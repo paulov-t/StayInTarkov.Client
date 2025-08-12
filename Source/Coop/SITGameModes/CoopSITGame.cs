@@ -4,7 +4,7 @@
  */
 
 
-using Aki.Custom.Airdrops;
+using Audio.AmbientSubsystem;
 using BepInEx.Logging;
 using Comfort.Common;
 using CommonAssets.Scripts.Game;
@@ -13,13 +13,14 @@ using EFT.AssetsManager;
 using EFT.Bots;
 using EFT.CameraControl;
 using EFT.Counters;
-using EFT.EnvironmentEffect;
 using EFT.Game.Spawning;
 using EFT.InputSystem;
 using EFT.Interactive;
+using EFT.Interactive.SecretExfiltrations;
 using EFT.InventoryLogic;
 using EFT.MovingPlatforms;
 using EFT.UI;
+using EFT.UI.Matchmaker;
 using EFT.UI.Screens;
 using EFT.Weather;
 using JsonType;
@@ -28,10 +29,8 @@ using StayInTarkov.AkiSupport.Singleplayer.Utils.InRaid;
 using StayInTarkov.Configuration;
 using StayInTarkov.Coop.Components;
 using StayInTarkov.Coop.Components.CoopGameComponents;
-using StayInTarkov.Coop.FreeCamera;
 using StayInTarkov.Coop.Matchmaker;
 using StayInTarkov.Coop.NetworkPacket.Raid;
-using StayInTarkov.Coop.NetworkPacket.World;
 using StayInTarkov.Coop.Players;
 //using StayInTarkov.Core.Player;
 using StayInTarkov.Networking;
@@ -51,7 +50,7 @@ namespace StayInTarkov.Coop.SITGameModes
     /// <summary>
     /// A custom Game Type
     /// </summary>
-    public sealed class CoopSITGame : BaseLocalGame<GamePlayerOwner>, IBotGame, ISITGame
+    public sealed class CoopSITGame : BaseLocalGame<EftGamePlayerOwner>, IBotGame, ISITGame
     {
         public string DisplayName { get; } = "Coop Game";
 
@@ -118,14 +117,13 @@ namespace StayInTarkov.Coop.SITGameModes
 
         public DateTime GameWorldTime { get; set; }
 
+        private LocalRaidSettings LocalRaidSettings { get; set; }
+
         internal static CoopSITGame Create(
             InputTree inputTree
             , Profile profile
             , GameDateTime backendDateTime
             , InsuranceCompanyClass insurance
-            , MenuUI menuUI
-            , CommonUI commonUI
-            , PreloaderUI preloaderUI
             , GameUI gameUI
             , LocationSettingsClass.Location location
             , TimeAndWeatherSettings timeAndWeather
@@ -135,7 +133,11 @@ namespace StayInTarkov.Coop.SITGameModes
             , float fixedDeltaTime
             , EUpdateQueue updateQueue
             , ISession backEndSession
-            , TimeSpan sessionTime)
+            , TimeSpan sessionTime
+            , GClass2514 metricsEvents
+            , GClass2503 metricsCollector
+            , LocalRaidSettings raidSettings
+            )
         {
             BotsController = null;
 
@@ -146,9 +148,17 @@ namespace StayInTarkov.Coop.SITGameModes
             //location.OfflineOldSpawn = true;
             //location.OldSpawn = true;
 
+            if (!Singleton<GameWorld>.Instantiated)
+                throw new NullReferenceException($"{nameof(GameWorld)} has not been instantiated");
+
             CoopSITGame coopGame =
-                smethod_0<CoopSITGame>(inputTree, profile, backendDateTime, insurance, menuUI, commonUI, preloaderUI, gameUI, location, timeAndWeather, wavesSettings, dateTime
-                , callback, fixedDeltaTime, updateQueue, backEndSession, new TimeSpan?(sessionTime));
+                smethod_0<CoopSITGame>(inputTree, profile, Singleton<GameWorld>.Instance, backendDateTime, insurance, gameUI, location, timeAndWeather, wavesSettings, dateTime
+                , callback, fixedDeltaTime, updateQueue, backEndSession, new TimeSpan?(sessionTime)
+                , metricsEvents
+                , metricsCollector
+                , raidSettings);
+
+            coopGame.LocalRaidSettings = raidSettings;
 
 
             // ---------------------------------------------------------------------------------
@@ -159,7 +169,7 @@ namespace StayInTarkov.Coop.SITGameModes
 #if DEBUG
             Logger.LogDebug($"DEBUG:{nameof(backendDateTime)}:{backendDateTime.ToJson()}");
 #endif
-            coopGame.GameWorldTime = backendDateTime.Boolean_0 ? backendDateTime.DateTime_1 : backendDateTime.DateTime_0;
+            //coopGame.GameWorldTime = backendDateTime.Locked ? backendDateTime.DateTime_1 : backendDateTime.DateTime_0;
             Logger.LogDebug($"DEBUG:{nameof(coopGame.GameWorldTime)}:{coopGame.GameWorldTime}");
 
             // ---------------------------------------------------------------------------------
@@ -173,15 +183,20 @@ namespace StayInTarkov.Coop.SITGameModes
             coopGame.wavesSpawnScenario_0 = WavesSpawnScenario.smethod_0(
                     coopGame.gameObject
                     , waves
-                    , new Action<BotWaveDataClass>(coopGame.PBotsController.ActivateBotsByWave)
+                    , (wave) => coopGame.botsController_0.ActivateBotsByWave(wave)
                     , location);
 
             // ---------------------------------------------------------------------------------
             // Setup Boss Wave Manager
-            coopGame.BossWaves = LocalGame.smethod_8(wavesSettings, location.BossLocationSpawn);
+            coopGame.BossWaves = LocalGame.smethod_8(true, wavesSettings, location.BossLocationSpawn);
             coopGame.BossWaveManager = BossWaveManager.smethod_0(coopGame.BossWaves, new Action<BossLocationSpawn>(coopGame.PBotsController.ActivateBotsByWave));
 
-            coopGame.func_1 = (player) => GamePlayerOwner.Create<GamePlayerOwner>(player, inputTree, insurance, backEndSession, commonUI, preloaderUI, gameUI, coopGame.GameDateTime, location);
+            coopGame.func_1 = (player) => EftGamePlayerOwner.Create<EftGamePlayerOwner>(player, inputTree, insurance, backEndSession, gameUI, coopGame.GameDateTime, location);
+
+            if (!Singleton<BotEventHandler>.Instantiated)
+            {
+                Singleton<BotEventHandler>.Create(new BotEventHandler());
+            }
 
             // ---------------------------------------------------------------------------------
             // Setup ISITGame Singleton
@@ -189,23 +204,23 @@ namespace StayInTarkov.Coop.SITGameModes
 
             // ---------------------------------------------------------------------------------
             // Create GameClient(s)
-            switch (SITMatchmaking.SITProtocol)
-            {
-                case ESITProtocol.RelayTcp:
-                    coopGame.GameClient = coopGame.GetOrAddComponent<GameClientTCPRelay>();
+            //switch (SITMatchmaking.SITProtocol)
+            //{
+            //case ESITProtocol.RelayTcp:
+            //    coopGame.GameClient = coopGame.GetOrAddComponent<GameClientTCPRelay>();
 
-                    break;
-                case ESITProtocol.PeerToPeerUdp:
-                    if (SITMatchmaking.IsServer)
-                        coopGame.GameServer = coopGame.GetOrAddComponent<GameServerUDP>();
+            //    break;
+            //case ESITProtocol.PeerToPeerUdp:
+            if (SITMatchmaking.IsServer)
+                coopGame.GameServer = coopGame.GetOrAddComponent<GameServerUDP>();
 
-                    coopGame.GameClient = coopGame.GetOrAddComponent<GameClientUDP>();
-                    break;
-                default:
-                    throw new Exception("Unknown SIT Protocol used!");
+            coopGame.GameClient = coopGame.GetOrAddComponent<GameClientUDP>();
+            //        break;
+            //    default:
+            //        throw new Exception("Unknown SIT Protocol used!");
 
-            }
-
+            //}
+            WorldInteractiveObject.InteractionShouldBeConfirmed = false;
             return coopGame;
         }
 
@@ -338,12 +353,12 @@ namespace StayInTarkov.Coop.SITGameModes
 
         public Dictionary<string, EFT.Player> Bots { get; } = new();
 
-        private async Task<LocalPlayer> CreatePhysicalBot(Profile profile, Vector3 position)
+        private async Task<LocalPlayer> CreatePhysicalBot(GameWorld gw, Profile profile, Vector3 position)
         {
             if (SITMatchmaking.IsClient)
                 return null;
 
-            if (Bots != null && !profile.Info.Settings.IsBossOrFollower() && Bots.Count(x => x.Value != null && x.Value.PlayerHealthController.IsAlive) >= MaxBotCount)
+            if (Bots != null && !profile.Info.Settings.IsBossOrFollower() && Bots.Count(x => x.Value != null && x.Value.HealthController.IsAlive) >= MaxBotCount)
             {
                 Logger.LogDebug("Block spawn of Bot. Max Bot Count has been reached!");
                 return null;
@@ -444,71 +459,57 @@ namespace StayInTarkov.Coop.SITGameModes
 
         public string InfiltrationPoint;
 
-        //public override void vmethod_0()
+        //public static async Task<ISpawnPoint?> SendOrReceiveSpawnPoint(ISpawnPoint selectedSpawnPoint, SpawnPoints spawnPoints)
         //{
+        //    var position = selectedSpawnPoint.Position;
+        //    if (!SITMatchmaking.IsClient)
+        //    {
+        //        Dictionary<string, object> packet = new()
+        //        {
+        //            {
+        //                "m",
+        //                "SpawnPointForCoop"
+        //            },
+        //            {
+        //                "serverId",
+        //                SITGameComponent.GetServerId()
+        //            },
+        //            {
+        //                "x",
+        //                position.x
+        //            },
+        //            {
+        //                "y",
+        //                position.y
+        //            },
+        //            {
+        //                "z",
+        //                position.z
+        //            },
+        //            {
+        //                "id",
+        //                selectedSpawnPoint.Id
+        //            }
+        //        };
+        //        Logger.LogInfo("Setting Spawn Point to " + position);
+        //        await AkiBackendCommunication.Instance.PostJsonAsync("/coop/server/update", packet.ToJson());
+        //    }
+        //    else if (SITMatchmaking.IsClient)
+        //    {
+        //        if (PluginConfigSettings.Instance.CoopSettings.AllPlayersSpawnTogether)
+        //        {
+        //            var json = await AkiBackendCommunication.Instance.GetJsonAsync($"/coop/server/spawnPoint/{SITGameComponent.GetServerId()}");
+        //            Logger.LogInfo("Retreived Spawn Point " + json);
+        //            var retrievedPacket = json.ParseJsonTo<Dictionary<string, string>>();
+        //            var x = float.Parse(retrievedPacket["x"].ToString());
+        //            var y = float.Parse(retrievedPacket["y"].ToString());
+        //            var z = float.Parse(retrievedPacket["z"].ToString());
+        //            var teleportPosition = new Vector3(x, y, z);
+        //            selectedSpawnPoint = spawnPoints.First(x => x.Position == teleportPosition);
+        //        }
+        //    }
+        //    return selectedSpawnPoint;
         //}
-
-        /// <summary>
-        /// Matchmaker countdown
-        /// </summary>
-        /// <param name="timeBeforeDeploy"></param>
-        public override void vmethod_1(float timeBeforeDeploy)
-        {
-
-            base.vmethod_1(timeBeforeDeploy);
-        }
-
-        public static async Task<ISpawnPoint?> SendOrReceiveSpawnPoint(ISpawnPoint selectedSpawnPoint, SpawnPoints spawnPoints)
-        {
-            var position = selectedSpawnPoint.Position;
-            if (!SITMatchmaking.IsClient)
-            {
-                Dictionary<string, object> packet = new()
-                {
-                    {
-                        "m",
-                        "SpawnPointForCoop"
-                    },
-                    {
-                        "serverId",
-                        SITGameComponent.GetServerId()
-                    },
-                    {
-                        "x",
-                        position.x
-                    },
-                    {
-                        "y",
-                        position.y
-                    },
-                    {
-                        "z",
-                        position.z
-                    },
-                    {
-                        "id",
-                        selectedSpawnPoint.Id
-                    }
-                };
-                Logger.LogInfo("Setting Spawn Point to " + position);
-                await AkiBackendCommunication.Instance.PostJsonAsync("/coop/server/update", packet.ToJson());
-            }
-            else if (SITMatchmaking.IsClient)
-            {
-                if (PluginConfigSettings.Instance.CoopSettings.AllPlayersSpawnTogether)
-                {
-                    var json = await AkiBackendCommunication.Instance.GetJsonAsync($"/coop/server/spawnPoint/{SITGameComponent.GetServerId()}");
-                    Logger.LogInfo("Retreived Spawn Point " + json);
-                    var retrievedPacket = json.ParseJsonTo<Dictionary<string, string>>();
-                    var x = float.Parse(retrievedPacket["x"].ToString());
-                    var y = float.Parse(retrievedPacket["y"].ToString());
-                    var z = float.Parse(retrievedPacket["z"].ToString());
-                    var teleportPosition = new Vector3(x, y, z);
-                    selectedSpawnPoint = spawnPoints.First(x => x.Position == teleportPosition);
-                }
-            }
-            return selectedSpawnPoint;
-        }
 
         internal Dictionary<string, CoopPlayer> FriendlyPlayers { get; } = new Dictionary<string, CoopPlayer>();
 
@@ -536,7 +537,7 @@ namespace StayInTarkov.Coop.SITGameModes
         /// <param name="questController"></param>
         /// <returns></returns>
         /// 
-        public override async Task<LocalPlayer> vmethod_2(int playerId, Vector3 position, Quaternion rotation, string layerName, string prefix, EPointOfView pointOfView, Profile profile, bool aiControl, EUpdateQueue updateQueue, EFT.Player.EUpdateMode armsUpdateMode, EFT.Player.EUpdateMode bodyUpdateMode, CharacterControllerSpawner.Mode characterControllerMode, Func<float> getSensitivity, Func<float> getAimingSensitivity, IStatisticsManager statisticsManager, AbstractQuestControllerClass questController, AbstractAchievementControllerClass achievementsController)
+        public override async Task<LocalPlayer> vmethod_3(GameWorld gameWorld, int playerId, Vector3 position, Quaternion rotation, string layerName, string prefix, EPointOfView pointOfView, Profile profile, bool aiControl, EUpdateQueue updateQueue, EFT.Player.EUpdateMode armsUpdateMode, EFT.Player.EUpdateMode bodyUpdateMode, CharacterControllerSpawner.Mode characterControllerMode, Func<float> getSensitivity, Func<float> getAimingSensitivity, IStatisticsManager statisticsManager, ISession session, ELocalMode localMode)
         {
             // Send Connect Command to Relay
             switch (SITMatchmaking.SITProtocol)
@@ -555,7 +556,7 @@ namespace StayInTarkov.Coop.SITGameModes
 
             spawnPoints = SpawnPoints.CreateFromScene(DateTime.Now, Location_0.SpawnPointParams);
             int spawnSafeDistance = Location_0.SpawnSafeDistanceMeters > 0 ? Location_0.SpawnSafeDistanceMeters : 100;
-            SpawnSystemSettings settings = new(Location_0.MinDistToFreePoint, Location_0.MaxDistToFreePoint, Location_0.MaxBotPerZone, spawnSafeDistance);
+            SpawnSystemSettings settings = new(Location_0.MinDistToFreePoint, Location_0.MaxDistToFreePoint, Location_0.MaxBotPerZone, spawnSafeDistance, false, false);
             SpawnSystem = SpawnSystemFactory.CreateSpawnSystem(settings, () => Time.time, Singleton<GameWorld>.Instance, PBotsController, spawnPoints);
             spawnPoint = SpawnSystem.SelectSpawnPoint(ESpawnCategory.Player, Profile_0.Info.Side);
 
@@ -565,7 +566,7 @@ namespace StayInTarkov.Coop.SITGameModes
                 return null;
             }
 
-            spawnPoint = await SendOrReceiveSpawnPoint(spawnPoint, spawnPoints);
+            //spawnPoint = await SendOrReceiveSpawnPoint(spawnPoint, spawnPoints);
 
             Logger.LogDebug($"{nameof(vmethod_2)}:Creating Owner CoopPlayer");
             var myPlayer = await CoopPlayer
@@ -619,12 +620,9 @@ namespace StayInTarkov.Coop.SITGameModes
 
         private async Task WaitForPlayersToSpawn()
         {
-            if (SITMatchmaking.IsServer)
-                _ = SITGameModeHelpers.UpdateRaidStatusAsync(SITMPRaidStatus.WaitingForPlayers);
-
             if (SITMatchmaking.TimeHasComeScreenController != null)
             {
-                SITMatchmaking.TimeHasComeScreenController.ChangeStatus($"Session Started. Waiting for Player(s)");
+                SITMatchmaking.TimeHasComeScreenController.UpdateMatchingStatus($"Session Started. Waiting for Player(s)");
                 await Task.Delay(1000);
             }
 
@@ -673,7 +671,7 @@ namespace StayInTarkov.Coop.SITGameModes
 
                     if (SITMatchmaking.TimeHasComeScreenController != null)
                     {
-                        SITMatchmaking.TimeHasComeScreenController.ChangeStatus(string.Format(StayInTarkovPlugin.LanguageDictionary["WAITING_FOR_PLAYERS_TO_SPAWN"].ToString(), numbersOfPlayersToWaitFor));
+                        SITMatchmaking.TimeHasComeScreenController.UpdateMatchingStatus(string.Format(StayInTarkovPlugin.LanguageDictionary["WAITING_FOR_PLAYERS_TO_SPAWN"].ToString(), numbersOfPlayersToWaitFor));
                     }
 
                     if (coopGameComponent.PlayerUsers.Count() >= SITMatchmaking.HostExpectedNumberOfPlayers)
@@ -700,12 +698,9 @@ namespace StayInTarkov.Coop.SITGameModes
 
         private async Task WaitForPlayersToBeReady()
         {
-            if (SITMatchmaking.IsServer)
-                _ = SITGameModeHelpers.UpdateRaidStatusAsync(SITMPRaidStatus.WaitingToStart);
-
             if (SITMatchmaking.TimeHasComeScreenController != null)
             {
-                SITMatchmaking.TimeHasComeScreenController.ChangeStatus($"Players spawned. Waiting for Player(s) to be Ready.");
+                SITMatchmaking.TimeHasComeScreenController.UpdateMatchingStatus($"Players spawned. Waiting for Player(s) to be Ready.");
                 await Task.Delay(1000);
             }
 
@@ -736,7 +731,7 @@ namespace StayInTarkov.Coop.SITGameModes
 
                     if (SITMatchmaking.TimeHasComeScreenController != null)
                     {
-                        SITMatchmaking.TimeHasComeScreenController.ChangeStatus(string.Format(StayInTarkovPlugin.LanguageDictionary["WAITING_FOR_PLAYERS_TO_BE_READY"].ToString(), numbersOfPlayersToWaitFor));
+                        SITMatchmaking.TimeHasComeScreenController.UpdateMatchingStatus(string.Format(StayInTarkovPlugin.LanguageDictionary["WAITING_FOR_PLAYERS_TO_BE_READY"].ToString(), numbersOfPlayersToWaitFor));
                     }
 
                     if (ReadyPlayers >= SITMatchmaking.HostExpectedNumberOfPlayers)
@@ -766,12 +761,9 @@ namespace StayInTarkov.Coop.SITGameModes
 
         private async Task WaitForHostToStart()
         {
-            if (SITMatchmaking.IsServer)
-                _ = SITGameModeHelpers.UpdateRaidStatusAsync(SITMPRaidStatus.WaitingToStart);
-
             if (SITMatchmaking.TimeHasComeScreenController != null)
             {
-                SITMatchmaking.TimeHasComeScreenController.ChangeStatus($"Players spawned and ready. Waiting for Host to start.");
+                SITMatchmaking.TimeHasComeScreenController.UpdateMatchingStatus($"Players spawned and ready. Waiting for Host to start.");
                 await Task.Delay(1000);
             }
 
@@ -798,7 +790,7 @@ namespace StayInTarkov.Coop.SITGameModes
 
                     if (SITMatchmaking.TimeHasComeScreenController != null)
                     {
-                        SITMatchmaking.TimeHasComeScreenController.ChangeStatus(StayInTarkovPlugin.LanguageDictionary["WAITING_FOR_HOST_TO_BE_READY"].ToString());
+                        SITMatchmaking.TimeHasComeScreenController.UpdateMatchingStatus(StayInTarkovPlugin.LanguageDictionary["WAITING_FOR_HOST_TO_BE_READY"].ToString());
                     }
 
                     if (HostReady)
@@ -837,14 +829,6 @@ namespace StayInTarkov.Coop.SITGameModes
         }
 
         /// <summary>
-        /// Reconnection handling.
-        /// </summary>
-        public override void vmethod_3()
-        {
-            base.vmethod_3();
-        }
-
-        /// <summary>
         /// Bot System Starter -> Countdown
         /// </summary>
         /// <param name="startDelay"></param>
@@ -852,10 +836,8 @@ namespace StayInTarkov.Coop.SITGameModes
         /// <param name="spawnSystem"></param>
         /// <param name="runCallback"></param>
         /// <returns></returns>
-        public override IEnumerator vmethod_4(float startDelay, BotControllerSettings controllerSettings, ISpawnSystem spawnSystem, Callback runCallback)
+        public override async Task vmethod_1(BotControllerSettings controllerSettings, ISpawnSystem spawnSystem)
         {
-            //Logger.LogDebug("vmethod_4");
-
             var shouldSpawnBots = !SITMatchmaking.IsClient && PluginConfigSettings.Instance.CoopSettings.EnableAISpawnWaveSystem;
             if (!shouldSpawnBots)
             {
@@ -871,17 +853,24 @@ namespace StayInTarkov.Coop.SITGameModes
                     Logger.LogDebug("Bot Spawner System has been turned off - You are running as Client");
             }
 
-            var nonwaves = (WaveInfo[])ReflectionHelpers.GetFieldFromTypeByFieldType(nonWavesSpawnScenario_0.GetType(), typeof(WaveInfo[])).GetValue(nonWavesSpawnScenario_0);
-            BotsPresets profileCreator =
+            if (SITMatchmaking.IsServer)
+            {
+                var nonwaves = (WaveInfoClass[])ReflectionHelpers.GetFieldFromTypeByFieldType(nonWavesSpawnScenario_0.GetType(), typeof(WaveInfoClass[])).GetValue(nonWavesSpawnScenario_0);
+
+                BotsPresets profileCreator =
                     new(BackEndSession
                     , wavesSpawnScenario_0.SpawnWaves
                     , this.BossWaves
                     , nonwaves
                     , true);
-            BotCreator botCreator = new(this, profileCreator, CreatePhysicalBot);
 
-            if (!SITMatchmaking.IsClient)
-            {
+                var events = base.Location_0.Events;
+                if (events != null && events.Halloween2024?.InfectionPercentage > 0)
+                {
+                    await profileCreator.TryLoadBotsProfilesOnStart(BotHalloweenWithZombies.GetProfilesOnStart());
+                }
+
+                BotCreator botCreator = new(this, profileCreator, CreatePhysicalBot);
                 BotZone[] botZones = LocationScene.GetAllObjects<BotZone>(false).ToArray();
                 PBotsController.Init(this
                     , botCreator
@@ -894,7 +883,9 @@ namespace StayInTarkov.Coop.SITGameModes
                     , false // online
                     , this.BossWaveManager.HaveSectants
                     , Singleton<GameWorld>.Instance
-                    , Location_0.OpenZones)
+                    , Location_0.OpenZones
+                    , events
+                    )
                     ;
 
                 Logger.LogInfo($"Location: {Location_0.Name}");
@@ -919,7 +910,8 @@ namespace StayInTarkov.Coop.SITGameModes
                     case EBotAmount.Horde:
                         MaxBotCount = (int)Math.Floor(MaxBotCount * 1.25);
                         break;
-                };
+                }
+                ;
 
                 int numberOfBots = shouldSpawnBots ? MaxBotCount : 0;
                 Logger.LogDebug($"Max Number of Bots: {numberOfBots}");
@@ -935,29 +927,23 @@ namespace StayInTarkov.Coop.SITGameModes
                     Logger.LogError(ex);
                 }
             }
-            else
-            {
-                PBotsController.Init(this, botCreator, [], SpawnSystem, wavesSpawnScenario_0.BotLocationModifier, false, false, false, false, false, Singleton<GameWorld>.Instance, "");
-            }
-
-            yield return new WaitForSeconds(startDelay);
 
             try
             {
                 if (shouldSpawnBots)
                 {
-                    if (BossWaveManager != null)
+                    if (base.Location_0.OldSpawn && wavesSpawnScenario_0.SpawnWaves != null && wavesSpawnScenario_0.SpawnWaves.Length != 0)
                     {
-                        Logger.LogDebug($"Running {nameof(BossWaveManager)}");
-                        BossWaveManager.Run(EBotsSpawnMode.Anyway);
+                        await wavesSpawnScenario_0.Run(EBotsSpawnMode.BeforeGameStarted);
+                        await wavesSpawnScenario_0.Run(EBotsSpawnMode.AfterGameStarted);
+                        await wavesSpawnScenario_0.Run(EBotsSpawnMode.Anyway);
                     }
-
-                    if (wavesSpawnScenario_0 != null && wavesSpawnScenario_0.SpawnWaves != null && wavesSpawnScenario_0.SpawnWaves.Length != 0)
+                    if (base.Location_0.NewSpawn)
                     {
-                        Logger.LogDebug($"Running Wave Scenarios with Spawn Wave length : {wavesSpawnScenario_0.SpawnWaves.Length}");
-                        wavesSpawnScenario_0.Run(EBotsSpawnMode.Anyway);
+                        nonWavesSpawnScenario_0.Run();
                     }
-
+                    BossWaveManager.Run(botsController_0.BotSpawner.GetPmcZones());
+                    botsController_0.EventsController.SpawnAction();
                 }
                 else
                 {
@@ -975,69 +961,6 @@ namespace StayInTarkov.Coop.SITGameModes
                 Logger.LogError(ex);
             }
 
-
-            yield return new WaitForEndOfFrame();
-            Logger.LogInfo("vmethod_4.SessionRun");
-
-            // No longer need this ping. Load complete and all other data should keep happening after this point.
-            StopCoroutine(clientLoadingPingerCoroutine);
-            //GCHelpers.ClearGarbage(emptyTheSet: true, unloadAssets: false);
-
-            var magazines = Profile_0.Inventory.AllRealPlayerItems.OfType<MagazineClass>().ToList();
-            for (int i = 0; i < magazines.Count(); i++)
-                Profile_0.CheckMagazines(magazines[i].Id, 2);
-
-            // ------------------------------------------------------------------------
-            // Setup Winter
-            try
-            {
-                bool isWinter = BackEndSession.IsWinter;
-                WinterEventController winterEventController = new();
-                ReflectionHelpers.GetFieldFromTypeByFieldType(typeof(GameWorld), typeof(WinterEventController)).SetValue(Singleton<GameWorld>.Instance, winterEventController);
-                winterEventController.Run(isWinter).ContinueWith(x => { if (x.IsFaulted) Logger.LogError(x.Exception); return Task.CompletedTask; });
-            }
-            catch (Exception ex)
-            {
-                ConsoleScreen.LogException(ex);
-                Logger.LogError(ex);
-            }
-
-            if (shouldSpawnBots)
-            {
-                Logger.LogDebug($"Running Wave Scenarios");
-
-                if (nonWavesSpawnScenario_0 != null)
-                    nonWavesSpawnScenario_0.Run();
-
-                if (wavesSpawnScenario_0 != null)
-                    wavesSpawnScenario_0.Run();
-
-            }
-
-            yield return new WaitForEndOfFrame();
-
-            // Add FreeCamController to GameWorld GameObject
-            Singleton<GameWorld>.Instance.gameObject.GetOrAddComponent<FreeCameraController>();
-            Singleton<GameWorld>.Instance.gameObject.GetOrAddComponent<SITAirdropsManager>();
-
-            using (TokenStarter.StartWithToken("SessionRun"))
-            {
-                //vmethod_5();
-                // below is vmethod_5
-                CreateExfiltrationPointAndInitDeathHandler();
-            }
-
-            if (SITMatchmaking.IsServer)
-                _ = SITGameModeHelpers.UpdateRaidStatusAsync(SITMPRaidStatus.InGame);
-
-            runCallback.Succeed();
-
-        }
-
-        public override void vmethod_5()
-        {
-            Logger.LogDebug(nameof(vmethod_5));
-            //base.vmethod_5();
         }
 
         public void CreateExfiltrationPointAndInitDeathHandler()
@@ -1055,9 +978,10 @@ namespace StayInTarkov.Coop.SITGameModes
 
                 //Logger.LogDebug(InfiltrationPoint);
 
-                ExfiltrationControllerClass.Instance.InitAllExfiltrationPoints(Location_0.exits, justLoadSettings: SITMatchmaking.IsClient, "");
+                ExfiltrationControllerClass.Instance.InitAllExfiltrationPoints(Location_0._Id, Location_0.exits, Location_0.SecretExits, justLoadSettings: SITMatchmaking.IsClient, "");
                 ExfiltrationPoint[] exfilPoints = ExfiltrationControllerClass.Instance.EligiblePoints(Profile_0);
-                GameUi.TimerPanel.SetTime(DateTime.UtcNow, Profile_0.Info.Side, GameTimer.SessionSeconds(), exfilPoints);
+                SecretExfiltrationPoint[] secretExfilPoints = ExfiltrationControllerClass.Instance.SecretEligiblePoints();
+                GameUi.TimerPanel.SetTime(DateTime.UtcNow, Profile_0.Info.Side, GameTimer.SessionSeconds(), exfilPoints, secretExfilPoints);
                 foreach (ExfiltrationPoint exfiltrationPoint in exfilPoints)
                 {
                     exfiltrationPoint.OnStartExtraction += ExfiltrationPoint_OnStartExtraction;
@@ -1168,7 +1092,7 @@ namespace StayInTarkov.Coop.SITGameModes
                 // because EFT's code clears ExfiltrationPoint.Entered upon setting NotPresent
                 if (prevStatus != curStatus && curStatus != EExfiltrationStatus.NotPresent && curStatus != EExfiltrationStatus.UncompleteRequirements)
                 {
-                    UpdateExfiltrationPointPacket packet = new()
+                    StayInTarkov.Coop.NetworkPacket.World.UpdateExfiltrationPointPacket packet = new()
                     {
                         PointName = point.Settings.Name,
                         Command = curStatus,
@@ -1193,7 +1117,7 @@ namespace StayInTarkov.Coop.SITGameModes
             //Logger.LogInfo("CoopGame.HealthController_DiedEvent");
 
 
-            gparam_0.Player.HealthController.DiedEvent -= method_15;
+            gparam_0.Player.HealthController.DiedEvent -= method_18;
             gparam_0.Player.HealthController.DiedEvent -= HealthController_DiedEvent;
 
             PlayerOwner.vmethod_1();
@@ -1202,104 +1126,106 @@ namespace StayInTarkov.Coop.SITGameModes
 
         }
 
-        public override void Stop(string profileId, ExitStatus exitStatus, string exitName, float delay = 0f)
-        {
-            //Status = GameStatus.Stopped;
+        //public override void Stop(string profileId, ExitStatus exitStatus, string exitName, float delay = 0f)
+        //{
+        //    //Status = GameStatus.Stopped;
 
-            Logger.LogInfo("CoopGame.Stop");
+        //    Logger.LogInfo("CoopGame.Stop");
 
-            // If I am the Host/Server, then ensure all the bots have left too
-            if (SITMatchmaking.IsServer)
-            {
-                var hostProfileId = Singleton<GameWorld>.Instance.MainPlayer.ProfileId;
-                foreach (var p in SITGameComponent.GetCoopGameComponent().Players)
-                {
-                    var pid = p.Value.ProfileId;
-                    bool isBot = p.Value.IsAI;
-                    // make sure the host does not "leave game" before other players since Relay has special handling Aki-side
-                    if (pid != hostProfileId && !isBot)
-                    {
-                        AkiBackendCommunication.Instance.PostJsonBLOCKING("/coop/server/update", new Dictionary<string, object>() {
-                            { "m", "PlayerLeft" },
-                            { "profileId", pid },
-                            { "serverId", SITGameComponent.GetServerId() }
-                        }.ToJson());
-                    }
-                }
-            }
+        //    // If I am the Host/Server, then ensure all the bots have left too
+        //    if (SITMatchmaking.IsServer)
+        //    {
+        //        var hostProfileId = Singleton<GameWorld>.Instance.MainPlayer.ProfileId;
+        //        foreach (var p in SITGameComponent.GetCoopGameComponent().Players)
+        //        {
+        //            var pid = p.Value.ProfileId;
+        //            bool isBot = p.Value.IsAI;
+        //            // make sure the host does not "leave game" before other players since Relay has special handling Aki-side
+        //            if (pid != hostProfileId && !isBot)
+        //            {
+        //                AkiBackendCommunication.Instance.PostJsonBLOCKING("/coop/server/update", new Dictionary<string, object>() {
+        //                    { "m", "PlayerLeft" },
+        //                    { "profileId", pid },
+        //                    { "serverId", SITGameComponent.GetServerId() }
+        //                }.ToJson());
+        //            }
+        //        }
+        //    }
 
-            // Notify that I have left the Server
-            AkiBackendCommunication.Instance.PostJsonBLOCKING("/coop/server/update", new Dictionary<string, object>() {
-                { "m", "PlayerLeft" },
-                { "profileId", Singleton<GameWorld>.Instance.MainPlayer.ProfileId },
-                { "serverId", SITGameComponent.GetServerId() }
+        //    // Notify that I have left the Server
+        //    AkiBackendCommunication.Instance.PostJsonBLOCKING("/coop/server/update", new Dictionary<string, object>() {
+        //        { "m", "PlayerLeft" },
+        //        { "profileId", Singleton<GameWorld>.Instance.MainPlayer.ProfileId },
+        //        { "serverId", SITGameComponent.GetServerId() }
 
-            }.ToJson());
+        //    }.ToJson());
 
-            if (SITMatchmaking.IsServer)
-                _ = SITGameModeHelpers.UpdateRaidStatusAsync(SITMPRaidStatus.Complete);
+        //    if (SITMatchmaking.IsServer)
+        //        _ = SITGameModeHelpers.UpdateRaidStatusAsync(SITMPRaidStatus.Complete);
 
-            if (BossWaveManager != null)
-                BossWaveManager.Stop();
+        //    if (BossWaveManager != null)
+        //        BossWaveManager.Stop();
 
-            if (nonWavesSpawnScenario_0 != null)
-                nonWavesSpawnScenario_0.Stop();
+        //    if (nonWavesSpawnScenario_0 != null)
+        //        nonWavesSpawnScenario_0.Stop();
 
-            if (wavesSpawnScenario_0 != null)
-                wavesSpawnScenario_0.Stop();
+        //    if (wavesSpawnScenario_0 != null)
+        //        wavesSpawnScenario_0.Stop();
 
 
-            CoopPatches.EnableDisablePatches();
-            //base.Stop(profileId, exitStatus, exitName, delay);
+        //    CoopPatches.EnableDisablePatches();
+        //    //base.Stop(profileId, exitStatus, exitName, delay);
 
-            // -----------------------------------------------------------------------------------------------
-            // Paulov: This is BaseLocalGame Stop method
-            if (profileId != Profile_0.Id || base.Status == GameStatus.Stopped || base.Status == GameStatus.Stopping)
-            {
-                return;
-            }
-            if (base.Status == GameStatus.Starting || base.Status == GameStatus.Started)
-            {
-                ReflectionHelpers.GetFieldFromType(EndByTimerScenario.GetType(), "GameStatus_0").SetValue(EndByTimerScenario, GameStatus.SoftStopping);
-            }
-            base.Status = GameStatus.Stopping;
-            base.GameTimer.TryStop();
-            EndByExitTrigerScenario.Stop();
-            GameUi.TimerPanel.Close();
-            if (!SITMatchmaking.IsClient)
-            {
-                botsController_0.Stop();
-                botsController_0.DestroyInfo(gparam_0.Player);
-            }
-            if (EnvironmentManager.Instance != null)
-            {
-                EnvironmentManager.Instance.Stop();
-            }
-            MonoBehaviourSingleton<PreloaderUI>.Instance.StartBlackScreenShow(1f, 1f, delegate
-            {
-                ScreenManager instance = ScreenManager.Instance;
-                if (instance.CheckCurrentScreen(EEftScreenType.Reconnect))
-                {
-                    instance.CloseAllScreensForced();
-                }
-                gparam_0.Player.OnGameSessionEnd(exitStatus, base.PastTime, Location_0.Id, exitName);
-                CleanUp();
-                base.Status = GameStatus.Stopped;
-                TimeSpan timeSpan = DateTime.Now - dateTime_0;
-                _ = BackEndSession.OfflineRaidEnded(exitStatus, exitName, timeSpan.TotalSeconds);
-                MonoBehaviourSingleton<BetterAudio>.Instance.FadeOutVolumeAfterRaid();
-                StaticManager.Instance.WaitSeconds(delay, delegate
-                {
-                    var callback = ReflectionHelpers.GetFieldFromType(this.GetType(), "callback_0").GetValue(this) as Callback<ExitStatus, TimeSpan, MetricsClass>;
-                    callback(new Result<ExitStatus, TimeSpan, MetricsClass>(exitStatus, DateTime.Now - dateTime_0, new MetricsClass()));
-                    UIEventSystem.Instance.Enable();
-                });
-            });
-            // end of BaseLocalGame Stop method
-            // -----------------------------------------------------------------------------------------------
+        //    // -----------------------------------------------------------------------------------------------
+        //    // Paulov: This is BaseLocalGame Stop method
+        //    if (profileId != Profile_0.Id || base.Status == GameStatus.Stopped || base.Status == GameStatus.Stopping)
+        //    {
+        //        return;
+        //    }
+        //    if (base.Status == GameStatus.Starting || base.Status == GameStatus.Started)
+        //    {
+        //        ReflectionHelpers.GetFieldFromType(EndByTimerScenario.GetType(), "GameStatus_0").SetValue(EndByTimerScenario, GameStatus.SoftStopping);
+        //    }
+        //    base.Status = GameStatus.Stopping;
+        //    base.GameTimer.TryStop();
+        //    EndByExitTrigerScenario.Stop();
+        //    GameUi.TimerPanel.Close();
+        //    if (!SITMatchmaking.IsClient)
+        //    {
+        //        botsController_0.Stop();
+        //        botsController_0.DestroyInfo(gparam_0.Player);
+        //    }
+        //    if (EnvironmentManager.Instance != null)
+        //    {
+        //        EnvironmentManager.Instance.Stop();
+        //    }
+        //    MonoBehaviourSingleton<PreloaderUI>.Instance.StartBlackScreenShow(1f, 1f, delegate
+        //    {
+        //        ScreenManager instance = ScreenManager.Instance;
+        //        if (instance.CheckCurrentScreen(EEftScreenType.Reconnect))
+        //        {
+        //            instance.CloseAllScreensForced();
+        //        }
+        //        gparam_0.Player.OnGameSessionEnd(exitStatus, base.PastTime, Location_0.Id, exitName);
+        //        CleanUp();
+        //        base.Status = GameStatus.Stopped;
+        //        TimeSpan timeSpan = DateTime.Now - dateTime_0;
 
-            //CoopPatches.LeftGameDestroyEverything();
-        }
+        //        FlatItem[] lostInsuredItems = method_12();
+        //        _ = BackEndSession.LocalRaidEnded(localRaidSettings_0, results, lostInsuredItems, transferItems);
+        //        MonoBehaviourSingleton<BetterAudio>.Instance.FadeOutVolumeAfterRaid();
+        //        StaticManager.Instance.WaitSeconds(delay, delegate
+        //        {
+        //            var callback = ReflectionHelpers.GetFieldFromType(this.GetType(), "callback_0").GetValue(this) as Callback<ExitStatus, TimeSpan, MetricsClass>;
+        //            callback(new Result<ExitStatus, TimeSpan, MetricsClass>(exitStatus, DateTime.Now - dateTime_0, new MetricsClass()));
+        //            UIEventSystem.Instance.Enable();
+        //        });
+        //    });
+        //    // end of BaseLocalGame Stop method
+        //    // -----------------------------------------------------------------------------------------------
+
+        //    //CoopPatches.LeftGameDestroyEverything();
+        //}
 
         //public new void Update()
         //{
@@ -1368,9 +1294,14 @@ namespace StayInTarkov.Coop.SITGameModes
         public bool HostReady { get; set; }
         public bool GameWorldStarted { get; set; }
 
+        public BossWaveManager BossSpawnScenario => throw new NotImplementedException();
+
+        GameDateTime ISITGame.GameDateTime { get => GameDateTime; set => throw new NotImplementedException(); }
+        GameTimerClass ISITGame.GameTimer { get => GameTimer; set => throw new NotImplementedException(); }
+
         private NonWavesSpawnScenario nonWavesSpawnScenario_0;
 
-        private Func<EFT.Player, GamePlayerOwner> func_1;
+        private Func<EFT.Player, EftGamePlayerOwner> func_1;
         private Coroutine clientLoadingPingerCoroutine;
 
         public new void method_6(string backendUrl, string locationId, int variantId)
@@ -1379,14 +1310,14 @@ namespace StayInTarkov.Coop.SITGameModes
             return;
         }
 
-        public async Task Run(BotControllerSettings botsSettings, string backendUrl, InventoryControllerClass inventoryController, Callback runCallback)
+        public async Task Run(BotControllerSettings botsSettings, string backendUrl, InventoryController inventoryController)
         {
             Logger.LogDebug(nameof(Run));
 
             Singleton<GameWorld>.Instance.AfterGameStarted += Instance_AfterGameStarted;
             base.Status = GameStatus.Running;
             UnityEngine.Random.InitState((int)DateTime.UtcNow.Ticks);
-            LocationSettingsClass.Location location;
+            LocationSettingsClass.Location location = LocalRaidSettings.selectedLocation;
             if (Location_0.IsHideout)
             {
                 location = Location_0;
@@ -1397,11 +1328,11 @@ namespace StayInTarkov.Coop.SITGameModes
                 {
                     int variantId = UnityEngine.Random.Range(1, 6);
                     method_6(backendUrl, Location_0.Id, variantId);
-                    location = await BackEndSession.LoadLocationLoot(Location_0.Id, variantId);
+                    //location = await BackEndSession.LoadLocationLoot(Location_0.Id, variantId);
                 }
             }
 
-            BackendConfigManagerConfig config = BackendConfigManager.Config;
+            var config = BackendConfigManager.Config;
             if (config.FixedFrameRate > 0f)
             {
                 base.FixedDeltaTime = 1f / config.FixedFrameRate;
@@ -1419,7 +1350,18 @@ namespace StayInTarkov.Coop.SITGameModes
             await WaitForPlayersToBeReady();
             await WaitForHostToStart();
 
-            method_5(botsSettings, SpawnSystem, runCallback);
+            //method_5(botsSettings, SpawnSystem, runCallback);
+
+
+            if (Singleton<IBotGame>.Instantiated)
+            {
+                Singleton<IBotGame>.Instance.BotsController.CoversData.Patrols.RestoreLoot(location.Loot, LocationScene.GetAllObjects<LootableContainer>());
+            }
+            AirdropManagerClass airdropManagerClass = new AirdropManagerClass();
+            airdropManagerClass.AirdropParameters = Location_0.airdropParameters;
+            airdropManagerClass.Init(Singleton<AbstractGame>.Instance.GameType == EGameType.Offline);
+            (Singleton<GameWorld>.Instance as ClientGameWorld).ClientSynchronizableObjectLogicProcessor.ServerAirdropManager = airdropManagerClass;
+            await method_6();
         }
 
         private void Instance_AfterGameStarted()
@@ -1443,7 +1385,7 @@ namespace StayInTarkov.Coop.SITGameModes
             using (TokenStarter.StartWithToken("SpawnLoot"))
             {
                 Item[] source = location.Loot.Select((LootItemPositionClass x) => x.Item).ToArray();
-                ResourceKey[] array = source.OfType<ContainerCollection>().GetAllItemsFromCollections().Concat(source.Where((Item x) => !(x is ContainerCollection))).SelectMany((Item x) => x.Template.AllResources)
+                ResourceKey[] array = source.OfType<AbstractCollection>().GetAllItemsFromCollections().Concat(source.Where((Item x) => !(x is AbstractCollection))).SelectMany((Item x) => x.Template.AllResources)
                     .ToArray();
                 if (array.Length != 0)
                 {
@@ -1464,7 +1406,7 @@ namespace StayInTarkov.Coop.SITGameModes
                         playerLoopSystem.subSystemList[index] = playerLoopSystem3;
                         PlayerLoop.SetPlayerLoop(currentPlayerLoop);
                     }
-                    await Singleton<PoolManager>.Instance.LoadBundlesAndCreatePools(PoolManager.PoolsCategory.Raid, PoolManager.AssemblyType.Local, array, JobPriority.General, new BundleLoaderProgress(p =>
+                    await Singleton<PoolManagerClass>.Instance.LoadBundlesAndCreatePools(PoolManagerClass.PoolsCategory.Raid, PoolManagerClass.AssemblyType.Local, array, JobPriority.General, new BundleLoaderProgress<BundleLoaderProgressStruct>(p =>
                     {
                         SetMatchmakerStatus("Loading loot... " + p.Stage, p.Progress);
                     }));
@@ -1474,7 +1416,7 @@ namespace StayInTarkov.Coop.SITGameModes
                         PlayerLoop.SetPlayerLoop(currentPlayerLoop);
                     }
                 }
-                LootItems lootItems = Singleton<GameWorld>.Instance.method_4(location.Loot);
+                var lootItems = Singleton<GameWorld>.Instance.method_4(location.Loot);
                 Singleton<GameWorld>.Instance.method_5(lootItems, initial: true);
                 await gparam_0.Player.ManageGameQuests();
             }
@@ -1486,7 +1428,7 @@ namespace StayInTarkov.Coop.SITGameModes
 
             int playerId = 1;
             EFT.Player.EUpdateMode armsUpdateMode = EFT.Player.EUpdateMode.Auto;
-            LocalPlayer obj = await vmethod_2(playerId, Vector3.zero, Quaternion.identity, "Player", "", EPointOfView.FirstPerson, Profile_0, aiControl: false, base.UpdateQueue, armsUpdateMode, EFT.Player.EUpdateMode.Auto, BackendConfigManager.Config.CharacterController.ClientPlayerMode, () => Singleton<SharedGameSettingsClass>.Instance.Control.Settings.MouseSensitivity, () => Singleton<SharedGameSettingsClass>.Instance.Control.Settings.MouseAimingSensitivity, null, null, null);
+            LocalPlayer obj = await vmethod_3(Singleton<GameWorld>.Instance, playerId, Vector3.zero, Quaternion.identity, "Player", "", EPointOfView.FirstPerson, Profile_0, aiControl: false, base.UpdateQueue, armsUpdateMode, EFT.Player.EUpdateMode.Auto, BackendConfigManager.Config.CharacterController.ClientPlayerMode, () => Singleton<SharedGameSettingsClass>.Instance.Control.Settings.MouseSensitivity, () => Singleton<SharedGameSettingsClass>.Instance.Control.Settings.MouseAimingSensitivity, null, null, ELocalMode.PVE_OFFLINE);
             obj.Location = Location_0.Id;
             obj.OnEpInteraction += base.OnEpInteraction;
             return obj;
@@ -1502,6 +1444,24 @@ namespace StayInTarkov.Coop.SITGameModes
             {
                 return true;
             }
+        }
+
+        public override IEnumerator vmethod_2()
+        {
+            int timeBeforeDeployLocal = Singleton<BackendConfigSettingsClass>.Instance.TimeBeforeDeployLocal;
+            DateTime gameStartTime = GClass1507.Now.AddSeconds(timeBeforeDeployLocal);
+            new MatchmakerFinalCountdown.GClass3708(base.Profile_0, gameStartTime).ShowScreen(EScreenState.Root);
+            if (MonoBehaviourSingleton<AmbientAudioSystem>.Instantiated)
+            {
+                MonoBehaviourSingleton<AmbientAudioSystem>.Instance.Initialize();
+            }
+            MonoBehaviourSingleton<BetterAudio>.Instance.FadeInVolumeBeforeRaid(timeBeforeDeployLocal);
+            Singleton<GUISounds>.Instance.method_9(isActive: false);
+            Singleton<GUISounds>.Instance.StopMenuBackgroundMusicWithDelay(timeBeforeDeployLocal);
+            MonoBehaviourSingleton<PreloaderUI>.Instance.SetSessionId((localRaidSettings_0.mode == ELocalMode.TRAINING) ? "TRAINING" : "LOCAL");
+            GameUi.gameObject.SetActive(value: true);
+            GameUi.TimerPanel.ProfileId = ProfileId;
+            yield return new WaitForSeconds(timeBeforeDeployLocal);
         }
     }
 }

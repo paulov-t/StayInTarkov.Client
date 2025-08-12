@@ -1,23 +1,13 @@
-﻿using EFT.InventoryLogic;
+﻿using Comfort.Common;
 using EFT;
-using System;
+using EFT.Ballistics;
+using EFT.InventoryLogic;
+using StayInTarkov.Coop.Players;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using UnityEngine;
-using EFT.NextObservedPlayer;
-using EFT.Ballistics;
-using Comfort.Common;
-using System.IO;
-using UnityEngine.Networking;
-using StayInTarkov.Coop.Players;
-using Newtonsoft.Json;
-using StayInTarkov.ThirdParty;
-using MonoMod.Utils;
-using StayInTarkov.Coop.Matchmaker;
-using ComponentAce.Compression.Libs.zlib;
-using static EFT.Profile;
 
 namespace StayInTarkov.Coop.NetworkPacket.Player
 {
@@ -79,8 +69,8 @@ namespace StayInTarkov.Coop.NetworkPacket.Player
         public EFT.Profile Profile
         {
             get { return profile; }
-            set 
-            { 
+            set
+            {
                 profile = value;
                 //profile = value.Clone(); 
                 //profile.EftStats = new ProfileStats();
@@ -97,11 +87,11 @@ namespace StayInTarkov.Coop.NetworkPacket.Player
         }
 
 
-        public ProfileHealth ProfileHealth { get; set; }
+        public Profile.ProfileHealthInfo ProfileHealth { get; set; }
 
         //public ArenaObservedPlayerSpawnMessage ArenaObservedPlayerSpawnMessage;
 
-        public string InitialInventoryMongoId { get; set; } 
+        public string InitialInventoryMongoId { get; set; }
 
 
         public override byte[] Serialize()
@@ -109,8 +99,8 @@ namespace StayInTarkov.Coop.NetworkPacket.Player
             using var ms = new MemoryStream();
             using BinaryWriter writer = new BinaryWriter(ms);
             WriteHeaderAndProfileId(writer);
-            writer.Write(RemoteTime);   
-            writer.Write(BodyPosition);   
+            writer.Write(RemoteTime);
+            writer.Write(BodyPosition);
             //SerializeCustomization(writer);
             writer.Write((byte)Side);
             writer.Write((byte)WildSpawnType);

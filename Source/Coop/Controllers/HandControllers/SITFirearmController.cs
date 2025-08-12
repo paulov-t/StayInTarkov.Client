@@ -29,7 +29,7 @@ namespace StayInTarkov.Coop.Controllers.HandControllers
                 IOneItemOperation ProperOperation = TryGetIOneItemOperation(operation);
 
                 if (ProperOperation != null && IsAnimatedSlot(ProperOperation))
-                {   
+                {
                     BepInLogger.LogInfo($"{nameof(SITFirearmController)}:Attempt to quickly replicate a backpack drop");
 
                     PlayerInventoryDropBackpackPacket packet = new();
@@ -42,7 +42,7 @@ namespace StayInTarkov.Coop.Controllers.HandControllers
                     var CoopInventoryController = ((CoopInventoryController)ItemFinder.GetPlayerInventoryController(_player));
                     CoopInventoryController.IgnoreOperation(AbstractOperation.Id);
                 }
-                
+
             }
 
             BepInLogger.LogDebug($"{nameof(SITFirearmController)}:{nameof(Execute)}:{operation}");
@@ -65,7 +65,7 @@ namespace StayInTarkov.Coop.Controllers.HandControllers
                 if (ItemOperation == null)
                     return false;
 
-                var PlyInventoryController = (InventoryControllerClass)ItemFinder.GetPlayerInventoryController(_player);
+                var PlyInventoryController = (InventoryController)ItemFinder.GetPlayerInventoryController(_player);
 
                 //We either picked something up or something is messed up, dont continue in either case.
                 if (PlyInventoryController == null || ItemOperation.From1 == null)
@@ -77,7 +77,7 @@ namespace StayInTarkov.Coop.Controllers.HandControllers
 
                 return false;
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 BepInLogger.LogError($"{nameof(SITFirearmController)}:{nameof(IsAnimatedSlot)}:{ex}");
                 return false;
@@ -96,22 +96,22 @@ namespace StayInTarkov.Coop.Controllers.HandControllers
             if (CanStartReload())
             {
                 base.QuickReloadMag(magazine, callback);
-                QuickReloadMagPacket quickReloadMagPacket = new QuickReloadMagPacket();
+                StayInTarkov.Coop.NetworkPacket.Player.Weapons.QuickReloadMagPacket quickReloadMagPacket = new();
                 quickReloadMagPacket.ProfileId = _player.ProfileId;
                 quickReloadMagPacket.ItemId = magazine.Id;
                 GameClient.SendData(quickReloadMagPacket.Serialize());
             }
         }
 
-        public override void ReloadMag(MagazineClass magazine, GridItemAddress gridItemAddress, Callback callback)
+        public override void ReloadMag(MagazineClass magazine, ItemAddress itemAddress, Callback callback)
         {
             if (CanStartReload())
             {
-                base.ReloadMag(magazine, gridItemAddress, callback);
-                ReloadMagPacket reloadMagPacket = new ReloadMagPacket(_player.ProfileId, magazine.Id, gridItemAddress);
+                base.ReloadMag(magazine, itemAddress, callback);
+                StayInTarkov.Coop.NetworkPacket.Player.Weapons.ReloadMagPacket reloadMagPacket = new(_player.ProfileId, magazine.Id, itemAddress);
                 reloadMagPacket.ProfileId = _player.ProfileId;
                 reloadMagPacket.ItemId = magazine.Id;
-                reloadMagPacket.GridItemAddress = gridItemAddress;
+                reloadMagPacket.ItemAddress = itemAddress;
                 GameClient.SendData(reloadMagPacket.Serialize());
             }
         }
@@ -120,14 +120,14 @@ namespace StayInTarkov.Coop.Controllers.HandControllers
         {
             if (CanStartReload())
             {
-                StayInTarkov.Coop.NetworkPacket.Player.Weapons.ReloadWithAmmoPacket packet = new (_player.ProfileId, ammoPack.GetReloadingAmmoIds());
+                StayInTarkov.Coop.NetworkPacket.Player.Weapons.ReloadWithAmmoPacket packet = new(_player.ProfileId, ammoPack.GetReloadingAmmoIds());
                 GameClient.SendData(packet.Serialize());
 
                 base.ReloadWithAmmo(ammoPack, callback);
             }
         }
 
-        public override void ReloadBarrels(AmmoPack ammoPack, GridItemAddress placeToPutContainedAmmoMagazine, Callback callback)
+        public override void ReloadBarrels(AmmoPack ammoPack, ItemAddress placeToPutContainedAmmoMagazine, Callback callback)
         {
             if (CanStartReload())
             {

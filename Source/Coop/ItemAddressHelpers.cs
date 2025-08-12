@@ -9,7 +9,7 @@ namespace StayInTarkov.Coop
         private static string DICTNAMES_GridItemAddressDescriptor { get; } = "grad";
         private static string DICTNAMES_StackSlotItemAddressDescriptor { get; } = "ssad";
 
-        public static void ConvertItemAddressToDescriptor(ItemAddress location, ref Dictionary<string, object> dictionary, out AbstractDescriptor descriptor)
+        public static void ConvertItemAddressToDescriptor(ItemAddress location, ref Dictionary<string, object> dictionary, out GAbstractDescriptor descriptor)
         {
             descriptor = null;
             if (location is GridItemAddress gridItemAddress)
@@ -20,7 +20,7 @@ namespace StayInTarkov.Coop
                 ((GridItemAddressDescriptor)descriptor).Container.ParentId = location.Container.ParentItem != null ? location.Container.ParentItem.Id : null;
                 ((GridItemAddressDescriptor)descriptor).LocationInGrid = gridItemAddress.LocationInGrid;
 
-                if(dictionary != null)
+                if (dictionary != null)
                     dictionary.Add(DICTNAMES_GridItemAddressDescriptor, descriptor);
             }
             else if (location is SlotItemAddress slotItemAddress)
@@ -30,7 +30,7 @@ namespace StayInTarkov.Coop
                 slotItemAddressDescriptor.Container.ContainerId = location.Container.ID;
                 slotItemAddressDescriptor.Container.ParentId = location.Container.ParentItem != null ? location.Container.ParentItem.Id : null;
 
-                if(dictionary != null)
+                if (dictionary != null)
                     dictionary.Add(DICTNAMES_SlotItemAddressDescriptor, slotItemAddressDescriptor);
             }
             else if (location is StackSlotItemAddress StackSlotItemAddress)
@@ -39,13 +39,13 @@ namespace StayInTarkov.Coop
                 stackSlotItemAddressDescriptor.Container = new();
                 stackSlotItemAddressDescriptor.Container.ContainerId = location.Container.ID;
                 stackSlotItemAddressDescriptor.Container.ParentId = location.Container.ParentItem != null ? location.Container.ParentItem.Id : null;
-                
-                if(dictionary != null)
+
+                if (dictionary != null)
                     dictionary.Add(DICTNAMES_StackSlotItemAddressDescriptor, stackSlotItemAddressDescriptor);
             }
         }
 
-        public static void ConvertItemAddressToDescriptor(ItemAddress location, out AbstractDescriptor descriptor)
+        public static void ConvertItemAddressToDescriptor(ItemAddress location, out GAbstractDescriptor descriptor)
         {
             descriptor = null;
             if (location is GridItemAddress gridItemAddress)

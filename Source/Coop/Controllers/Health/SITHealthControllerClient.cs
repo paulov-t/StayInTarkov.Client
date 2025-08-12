@@ -1,12 +1,6 @@
 ﻿using BepInEx.Logging;
-using Diz.LanguageExtensions;
 using EFT;
-using EFT.HealthSystem;
 using EFT.InventoryLogic;
-using System;
-using System.Collections.Generic;
-using System.Reflection;
-using UnityEngine;
 
 namespace StayInTarkov.Coop.Controllers.Health
 {
@@ -17,9 +11,7 @@ namespace StayInTarkov.Coop.Controllers.Health
     {
         ManualLogSource BepInLogger { get; }
 
-        public override bool _sendNetworkSyncPackets => false;
-
-        public SITHealthControllerClient(ProfileHealth healthInfo, EFT.Player player, InventoryControllerClass inventoryController, SkillManager skillManager)
+        public SITHealthControllerClient(Profile.ProfileHealthInfo healthInfo, EFT.Player player, InventoryController inventoryController, SkillManager skillManager)
             : base(healthInfo, player, inventoryController, skillManager, true)
         {
             BepInLogger = BepInEx.Logging.Logger.CreateLogSource(nameof(SITHealthControllerClient));

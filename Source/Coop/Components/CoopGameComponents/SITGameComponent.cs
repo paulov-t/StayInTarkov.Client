@@ -1,37 +1,26 @@
 ﻿using Comfort.Common;
 using EFT;
-using EFT.Communications;
-using EFT.Counters;
 using EFT.Interactive;
 using EFT.InventoryLogic;
-using EFT.UI;
 using Google.FlatBuffers;
-using Newtonsoft.Json.Linq;
 using StayInTarkov.AkiSupport.Singleplayer.Utils.InRaid;
 using StayInTarkov.Configuration;
-using StayInTarkov.Coop.Components;
-using StayInTarkov.Coop.Controllers.Health;
 using StayInTarkov.Coop.Matchmaker;
 using StayInTarkov.Coop.NetworkPacket.Player;
 using StayInTarkov.Coop.NetworkPacket.Player.Health;
-using StayInTarkov.Coop.NetworkPacket.World;
-using StayInTarkov.Coop.Player;
 using StayInTarkov.Coop.Players;
 using StayInTarkov.Coop.SITGameModes;
-using StayInTarkov.Coop.Web;
 using StayInTarkov.FlatBuffers;
 using StayInTarkov.Networking;
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using Systems.Effects;
 using UnityEngine;
 using FBPacket = StayInTarkov.FlatBuffers.Packet;
-using Rect = UnityEngine.Rect;
 
 namespace StayInTarkov.Coop.Components.CoopGameComponents
 {
@@ -115,8 +104,6 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
         public bool RunAsyncTasks { get; set; } = true;
 
         float screenScale = 1.0f;
-
-        Camera GameCamera { get; set; }
 
         public ActionPacketHandlerComponent ActionPacketHandler { get; set; }
 
@@ -367,7 +354,7 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
                 {
                     if (point.Status == EExfiltrationStatus.NotPresent)
                     {
-                        UpdateExfiltrationPointPacket packet = new()
+                        StayInTarkov.Coop.NetworkPacket.World.UpdateExfiltrationPointPacket packet = new()
                         {
                             PointName = point.Settings.Name,
                             Command = point.Status,
@@ -421,7 +408,7 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
             var world = Singleton<GameWorld>.Instance;
 
             // Add players who have joined to the AI Enemy Lists
-            var botController = (BotsController)ReflectionHelpers.GetFieldFromTypeByFieldType(typeof(BaseLocalGame<GamePlayerOwner>), typeof(BotsController)).GetValue(Singleton<ISITGame>.Instance);
+            var botController = (BotsController)ReflectionHelpers.GetFieldFromTypeByFieldType(typeof(BaseLocalGame<EftGamePlayerOwner>), typeof(BotsController)).GetValue(Singleton<ISITGame>.Instance);
             if (botController != null)
             {
                 while (PlayersForAIToTarget.TryDequeue(out var otherPlayer))
@@ -449,7 +436,8 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
                     if (DespawnCharacter(despawnId))
                         DespawnList.Remove(despawnId);
                 }
-            };
+            }
+            ;
 
             yield return waitSeconds;
 
@@ -835,8 +823,6 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
 
         void Update()
         {
-            GameCamera = Camera.current;
-
             if (!Singleton<ISITGame>.Instantiated)
                 return;
 
@@ -879,12 +865,6 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
                 instance.ServerFixedUpdateTime = rttMs;
                 instance.ServerTime = rttMs;
                 //instance.NetworkQuality.CreateMeasurers();
-            }
-
-            if (Singleton<PreloaderUI>.Instantiated && SITCheckConfirmed[0] == 0 && SITCheckConfirmed[1] == 0)
-            {
-                SITCheckConfirmed[1] = 1;
-                Singleton<PreloaderUI>.Instance.ShowCriticalErrorScreen("", StayInTarkovPlugin.IllegalMessage, ErrorScreen.EButtonType.QuitButton, 60, () => { Application.Quit(); }, () => { Application.Quit(); });
             }
         }
 
@@ -989,7 +969,7 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
                 //if (packet.Profile == null)
                 //    return;
 
-                Profile profile = new();
+                Profile profile = new(new());
                 profile = packet.Profile;
                 //profile.AccountId = packet.AccountId;
                 //profile.AchievementsData = new Dictionary<string, int>();
@@ -1074,7 +1054,7 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
                         return;
                     }
 
-                    Singleton<PoolManager>.Instance.LoadBundlesAndCreatePools(PoolManager.PoolsCategory.Raid, PoolManager.AssemblyType.Local, allPrefabPaths.ToArray(), JobPriority.General)
+                    Singleton<PoolManagerClass>.Instance.LoadBundlesAndCreatePools(PoolManagerClass.PoolsCategory.Raid, PoolManagerClass.AssemblyType.Local, allPrefabPaths.ToArray(), JobPriority.General)
                         .ContinueWith(x =>
                         {
                             if (x.IsCompleted)
@@ -1181,7 +1161,6 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
             if (otherPlayer == null)
                 return null;
 
-            otherPlayer.Position = position;
             otherPlayer.Transform.position = position;
 
             // ----------------------------------------------------------------------------------------------------
@@ -1354,7 +1333,7 @@ namespace StayInTarkov.Coop.Components.CoopGameComponents
 
         public float LocalTime => 0;
 
-        public BaseLocalGame<GamePlayerOwner> LocalGameInstance { get; internal set; }
+        public BaseLocalGame<EftGamePlayerOwner> LocalGameInstance { get; internal set; }
 
         //public bool HighPingMode { get; set; } = false;
         public bool ServerHasStopped { get; set; }

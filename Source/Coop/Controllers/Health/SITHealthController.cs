@@ -1,13 +1,9 @@
 ﻿using BepInEx.Logging;
 using EFT;
-using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using StayInTarkov.Coop.NetworkPacket.Player.Health;
-using StayInTarkov.Networking;
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.IO;
 
 namespace StayInTarkov.Coop.Controllers.Health
 {
@@ -16,14 +12,9 @@ namespace StayInTarkov.Coop.Controllers.Health
         public ManualLogSource BepInLogger { get; } = Logger.CreateLogSource(nameof(SITHealthController));
         public ConcurrentQueue<PlayerHealthEffectPacket> PlayerHealthEffectPackets { get; } = new();
 
-        /// <summary>
-        /// This system relies on EffectMakerPatch and EffectResolvePatch. Please DO NOT remove them!
-        /// </summary>
-        public override bool _sendNetworkSyncPackets { get { return true; } }
-
         public EFT.Player _Player;
 
-        public SITHealthController(ProfileHealth healthInfo, EFT.Player player, InventoryControllerClass inventoryController, SkillManager skillManager, bool aiHealth)
+        public SITHealthController(Profile.ProfileHealthInfo healthInfo, EFT.Player player, InventoryController inventoryController, SkillManager skillManager, bool aiHealth)
             : base(healthInfo, player, inventoryController, skillManager, aiHealth)
         {
             BepInLogger.LogDebug(this.GetType().Name);
@@ -36,7 +27,7 @@ namespace StayInTarkov.Coop.Controllers.Health
         /// <param name="packet"></param>
         public override void SendNetworkSyncPacket(HealthSyncPacket packet)
         {
-            try 
+            try
             {
                 //if (BepInLogger != null)
                 //    BepInLogger.LogDebug($"{this.GetType().Name}:{nameof(SendNetworkSyncPacket)}");
@@ -48,10 +39,10 @@ namespace StayInTarkov.Coop.Controllers.Health
                     return;
                 }
 
-                PlayerHealthEffectPacket healthPacket = new (_Player.ProfileId);
+                PlayerHealthEffectPacket healthPacket = new(_Player.ProfileId);
                 PlayerHealthEffectPackets.Enqueue(healthPacket);
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 if (BepInLogger != null)
                     BepInLogger.LogError($"{nameof(SendNetworkSyncPacket)}:{ex}");

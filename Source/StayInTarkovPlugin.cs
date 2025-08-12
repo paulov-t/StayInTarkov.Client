@@ -1,22 +1,12 @@
-﻿using Aki.Core.Patches;
-using Aki.Custom.Airdrops.Patches;
-using Aki.Custom.Patches;
-using BepInEx;
+﻿using BepInEx;
 using BepInEx.Bootstrap;
-using Comfort.Common;
+using BepInEx.Configuration;
 using EFT.Communications;
 using EFT.UI;
 using Newtonsoft.Json.Linq;
-using StayInTarkov.AkiSupport.Custom;
-using StayInTarkov.AkiSupport.SITFixes;
 using StayInTarkov.Configuration;
 using StayInTarkov.Coop;
-using StayInTarkov.Coop.AI;
-using StayInTarkov.Coop.Player.Health;
 using StayInTarkov.EssentialPatches;
-using StayInTarkov.EssentialPatches.Web;
-using StayInTarkov.FileChecker;
-using StayInTarkov.Health;
 using StayInTarkov.UI;
 using System;
 using System.Collections;
@@ -25,14 +15,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using BepInEx.Configuration;
-using UnityEngine;
-using StayInTarkov.Tools;
 using System.Threading.Tasks;
-using StayInTarkov.AkiSupport.Singleplayer.Patches.RaidFix;
-using System.Reflection;
-using HarmonyLib;
-using TMPro;
+using UnityEngine;
 
 namespace StayInTarkov
 {
@@ -41,13 +25,12 @@ namespace StayInTarkov
     /// Written by: Paulov
     /// Used template by BepInEx
     /// </summary>
-    [BepInPlugin("com.stayintarkov", "StayInTarkov", "1.11")]
+    [BepInPlugin("com.stayintarkov", "StayInTarkov", "2.0")]
     [BepInProcess("EscapeFromTarkov.exe")]
-    // Ensure nobody tries to load this module with Fika. They wont be compatible :)
+    // This will not be compatible with Fika
     [BepInIncompatibility("com.fika.core")]
-    //[BepInDependency("com.spt-aki.core", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInDependency("com.spt-aki.singleplayer", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInDependency("com.spt-aki.custom", BepInDependency.DependencyFlags.SoftDependency)]
+    // This will not be compatible with SPT
+    [BepInIncompatibility("com.SPT.core")]
     public class StayInTarkovPlugin : BaseUnityPlugin
     {
         /// <summary>
@@ -84,53 +67,15 @@ namespace StayInTarkov
 
         public static bool LanguageDictionaryLoaded { get; private set; }
 
-        internal static string IllegalMessage { get; }
-            = LanguageDictionaryLoaded && LanguageDictionary.ContainsKey("ILLEGAL_MESSAGE")
-                ? LanguageDictionary["ILLEGAL_MESSAGE"].ToString()
-                : "Illegal game found. Please buy, install and launch the game once.";
-
 
         public delegate void OnGameLoadedHandler(object sender, EventArgs e);
         public event OnGameLoadedHandler OnGameLoaded;
-
-        private string[] SPTPatchesToRemove => [
-            "AddEnemyToAllGroupsInBotZonePatch",
-            "AddSptBotSettingsPatch", // Requires Aki.PrePatch
-            "AirdropPatch",
-            "AirdropFlarePatch",
-            "AmmoUsedCounterPatch",
-            "ArmorDamageCounterPatch",
-            "BotDifficultyPatch",
-            "BotTemplateLimitPatch",
-            "BTRInteractionPatch",
-            "BTRExtractPassengersPatch",
-            "BTRPatch",
-            "CustomAiPatch", // Requires Aki.PrePatch
-            "DogtagPatch",
-            "EmptyInfilFixPatch",
-            "LabsKeycardRemovalPatch",
-            "LoadOfflineRaidScreenPatch",
-            "MaxBotPatch",
-            "OfflineSpawnPointPatch",
-            "OfflineRaidSettingsMenuPatch",
-            "PmcFirstAidPatch", // Requires Aki.PrePatch
-            "ScavExfilPatch",
-            "ScavLateStartPatch",
-            "ScavLateStartPatch",
-            "ScavProfileLoadPatch",
-            "ScavRepAdjustmentPatch",
-            "ScavSellAllPriceStorePatch",
-            "ScavSellAllRequestPatch",
-            "VersionLabelPatch"
-            ];
 
         async Task Awake()
         {
             Instance = this;
             Settings = new PluginConfigSettings(Logger, Config);
             LogDependancyErrors();
-
-            DisableSPT();
 
             // Gather the Major/Minor numbers of EFT ASAP
             new VersionLabelPatch(Config).Enable();
@@ -139,100 +84,16 @@ namespace StayInTarkov
 
             ReadInLanguageDictionary();
 
-            EnableCorePatches();
-
-            await EnableBundlePatches();
-
-            EnableSPPatches();
-
             EnableCoopPatches();
-
-            EnableAirdropPatches();
-
-            EnableAiPatches();
-
-            if (Autoraid.Requested())
-            {
-                Logger.LogInfo($"Running autoraid");
-                gameObject.GetOrAddComponent<Autoraid>();
-            }
 
             Logger.LogInfo($"Stay in Tarkov is loaded!");
         }
 
-        void DisableSPT()
-        {
-            DisableAkiSingleplayer();
-            DisableAkiCustom();
-        }
 
         private void StayInTarkovPlugin_OnGameLoaded(object sender, EventArgs e)
         {
             // Log the list
             LogLoadedPlugins();
-        }
-
-
-
-        private void DisableAkiSingleplayer()
-        {
-            if (Chainloader.PluginInfos.Any(x => x.Key == "com.spt-aki.singleplayer"))
-            {
-                Logger.LogInfo($"AkiSingleplayerPlugin detected. Removing.");
-
-                var akiPlugin = Chainloader.ManagerObject.GetComponent("AkiSingleplayerPlugin");
-                if (akiPlugin == null)
-                {
-                    Logger.LogError($"Unable to find Singleplayer");
-                    return;
-                }
-
-                var akiPluginType = akiPlugin.GetType();
-                if (akiPluginType == null)
-                    return;
-
-                var akiPluginModulePatchTypes = akiPluginType.Assembly.GetTypes()
-                    .Where(x => x.BaseType != null && x.BaseType.Name == "ModulePatch").ToArray();
-
-                if (!akiPluginModulePatchTypes.Any())
-                    return;
-
-                foreach (var removeType in SPTPatchesToRemove)
-                {
-                    RemovePatch(akiPluginModulePatchTypes, removeType);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Detect and Disable Aki Custom Plugin
-        /// </summary>
-        private void DisableAkiCustom()
-        {
-            if(Chainloader.PluginInfos.Any(x=>x.Key == "com.spt-aki.custom"))
-            {
-                Logger.LogInfo($"Aki Custom detected. Removing.");
-
-                var akiPlugin = Chainloader.ManagerObject.GetComponent("AkiCustomPlugin");
-                if (akiPlugin == null)
-                {
-                    Logger.LogError($"Unable to find AkiCustomPlugin");
-                }
-
-                var akiPluginType = akiPlugin.GetType();
-
-                var akiPluginModulePatchTypes = akiPluginType.Assembly.GetTypes()
-                    .Where(x => x.BaseType != null && x.BaseType.Name == "ModulePatch");
-
-                if (!akiPluginModulePatchTypes.Any())
-                    return;
-
-                foreach (var removeType in SPTPatchesToRemove)
-                {
-                    RemovePatch(akiPluginModulePatchTypes, removeType);
-                }
-
-            }
         }
 
         private void RemovePatch(IEnumerable<Type> types, string typeToRemove)
@@ -259,77 +120,6 @@ namespace StayInTarkov
             foreach (var plugin in Chainloader.PluginInfos)
             {
                 Logger.LogDebug($"- {plugin.Key} {plugin.Value.Metadata.Name}");
-            }
-        }
-        public bool IsAkiCoreLoaded()
-        {
-            return Chainloader.PluginInfos.ContainsKey("com.spt-aki.core");
-        }
-
-        public bool IsAkiSinglePlayerLoaded()
-        {
-            return Chainloader.PluginInfos.ContainsKey("com.spt-aki.singleplayer");
-        }
-
-        public bool IsAkiCustomLoaded()
-        {
-            return Chainloader.PluginInfos.ContainsKey("com.spt-aki.custom");
-        }
-
-        private async Task EnableBundlePatches()
-        {
-            try
-            {
-                await BundleManager.GetBundles();
-                new EasyAssetsPatch().Enable();
-                new EasyBundlePatch().Enable();
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("// --- ERROR -----------------------------------------------");
-                Logger.LogError("Bundle System Failed!!");
-                Logger.LogError(ex.ToString());
-                Logger.LogError("// --- ERROR -----------------------------------------------");
-            }
-        }
-
-        private void EnableAirdropPatches()
-        {
-            //new AirdropPatch().Enable();
-            new AirdropFlarePatch().Enable();
-        }
-
-        private void EnableAiPatches()
-        {
-            new CustomAiPatch().Enable();
-        }
-
-        private bool shownCheckError = false;
-        private bool bsgThanksShown = false;
-
-        void Update()
-        {
-            if (!LegalGameCheck.Checked)
-                LegalGameCheck.LegalityCheck(Config);
-
-            if (Singleton<PreloaderUI>.Instantiated
-                && !shownCheckError
-                && LegalGameCheck.LegalGameFound[0] != 0x1
-                && LegalGameCheck.LegalGameFound[1] != 0x0
-               )
-            {
-                shownCheckError = true;
-                Singleton<PreloaderUI>.Instance.ShowCriticalErrorScreen("", StayInTarkovPlugin.IllegalMessage,
-                    ErrorScreen.EButtonType.QuitButton, 60, () => { Application.Quit(); },
-                    () => { Application.Quit(); });
-            }
-            else
-            {
-                if (!bsgThanksShown)
-                {
-                    bsgThanksShown = true;
-                    StayInTarkovHelperConstants.Logger.LogInfo("Official EFT Found. Thanks for supporting BSG.");
-                }
             }
         }
 
@@ -438,131 +228,6 @@ namespace StayInTarkov
                     break;
                 }
             }
-        }
-
-        private void EnableCorePatches()
-        {
-            Logger.LogInfo($"{nameof(EnableCorePatches)}");
-            try
-            {
-                // File Checker
-                new ConsistencySinglePatch().Enable();
-                new ConsistencyMultiPatch().Enable();
-                new RunFilesCheckingPatch().Enable();
-                // BattlEye
-                new AntiCheatPatch().Enable();
-                new BattlEyePatchFirstPassRun().Enable();
-                new BattlEyePatchFirstPassUpdate().Enable();
-                // Web Requests
-                new SslCertificatePatch().Enable();
-                new Aki.Core.Patches.UnityWebRequestPatch().Enable();
-                new SendCommandsPatch().Enable();
-                // Fixes
-                new EndRaidDebug().Enable();
-
-                //https to http | wss to ws
-                var url = DetectBackendUrlAndToken.GetBackendConnection().BackendUrl;
-                if (!url.Contains("https"))
-                {
-                    WebSocketPatch.IsHttps = false;
-                    new TransportPrefixPatch().Enable();
-                }
-                new WebSocketPatch().Enable();
-            }
-            catch (Exception e)
-            {
-                Logger.LogError(e);
-            }
-
-            Logger.LogDebug($"{nameof(EnableCorePatches)} Complete");
-        }
-
-        private void EnableSPPatches()
-        {
-            try
-            {
-                var enabled = Config.Bind<bool>("SIT.SP", "Enable", true);
-                if (!enabled.Value) // if it is disabled. stop all SIT SP Patches.
-                {
-                    Logger.LogInfo("SIT SP Patches has been disabled! Ignoring Patches.");
-                    return;
-                }
-
-                //// --------- Player Init & Health -------------------
-                EnableSPPatches_PlayerHealth(Config);
-
-                //// --------- SCAV MODE ---------------------
-                //new RemoveScavModeButtonPatch().Enable();
-
-                //// --------- READY Button ---------------------
-                new RemoveReadyButtonPatch().Enable();
-
-                //// --------- Airdrop -----------------------
-                //new AirdropPatch().Enable();
-
-                //// --------- Settings -----------------------
-                SettingsLocationPatch.Enable();
-
-                //// --------- Screens ----------------
-                EnableSPPatches_Screens(Config);
-
-                //// --------- Progression -----------------------
-                EnableSPPatches_PlayerProgression();
-
-                //// --------------------------------------
-                // Bots
-                EnableSPPatches_Bots(Config);
-
-                new QTEPatch().Enable();
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError($"{nameof(EnableSPPatches)} failed.");
-                Logger.LogError(ex);
-            }
-        }
-
-        private static void EnableSPPatches_Screens(BepInEx.Configuration.ConfigFile config)
-        {
-            //new OfflineRaidMenuPatch().Enable();
-            new OfflineSettingsScreenPatch().Enable();
-        }
-
-        private static void EnableSPPatches_PlayerProgression()
-        {
-            new OfflineDisplayProgressPatch().Enable();
-            new OfflineSaveProfile().Enable();
-        }
-
-        private void EnableSPPatches_PlayerHealth(BepInEx.Configuration.ConfigFile config)
-        {
-            var enabled = config.Bind<bool>("SIT.SP", "EnableHealthPatches", true);
-            if (!enabled.Value)
-                return;
-
-            new AssignHealthControllerToPlayerInRaid().Enable();
-            new ChangeHealthPatch().Enable();
-            new ChangeHydrationPatch().Enable();
-            new ChangeEnergyPatch().Enable();
-            new PHC_HandleFall_Patch().Enable();
-            new MainMenuControllerForHealthListenerPatch().Enable();
-        }
-
-        private static void EnableSPPatches_Bots(BepInEx.Configuration.ConfigFile config)
-        {
-            new CoreDifficultyPatch().Enable();
-            new BossSpawnChancePatch().Enable();
-            new BotDifficultyPatch().Enable();
-            new BotSettingsRepoClassIsFollowerFixPatch().Enable();
-            new BotSelfEnemyPatch().Enable();
-            new PmcFirstAidPatch().Enable();
-            new SpawnProcessNegativeValuePatch().Enable();
-            new LocationLootCacheBustingPatch().Enable();
-            new FixBrokenSpawnOnSandboxPatch().Enable();
-            new IsEnemyPatch().Enable();
-
-
-            //new BlockerErrorFixPatch().Enable();    
         }
 
         private void EnableCoopPatches()

@@ -5,10 +5,8 @@ using EFT.HealthSystem;
 using EFT.Interactive;
 using EFT.InventoryLogic;
 using Newtonsoft.Json.Linq;
-using RootMotion.FinalIK;
 using StayInTarkov.AkiSupport.Singleplayer.Utils.InRaid;
 using StayInTarkov.Coop.Components.CoopGameComponents;
-using StayInTarkov.Coop.Controllers;
 using StayInTarkov.Coop.Controllers.CoopInventory;
 using StayInTarkov.Coop.Controllers.HandControllers;
 using StayInTarkov.Coop.Controllers.Health;
@@ -16,7 +14,6 @@ using StayInTarkov.Coop.Matchmaker;
 using StayInTarkov.Coop.NetworkPacket.Player;
 using StayInTarkov.Coop.NetworkPacket.Player.Health;
 using StayInTarkov.Coop.NetworkPacket.Player.Proceed;
-using StayInTarkov.FlatBuffers;
 
 //using StayInTarkov.Core.Player;
 using StayInTarkov.Networking;
@@ -28,7 +25,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.Networking.Types;
 
 namespace StayInTarkov.Coop.Players
 {
@@ -59,7 +55,7 @@ namespace StayInTarkov.Coop.Players
             , CharacterControllerSpawner.Mode characterControllerMode
             , Func<float> getSensitivity, Func<float> getAimingSensitivity
             , IFilterCustomization filter
-            , AbstractQuestControllerClass questController = null
+            , AbstractQuestController questController = null
             , AbstractAchievementControllerClass achievementsController = null
             , bool isYourPlayer = false
             , bool isClientDrone = false
@@ -70,6 +66,7 @@ namespace StayInTarkov.Coop.Players
             if (isClientDrone)
             {
                 player = EFT.Player.Create<CoopPlayerClient>(
+                    Singleton<GameWorld>.Instance,
                     ResourceBundleConstants.PLAYER_BUNDLE_NAME
                     , playerId
                     , position
@@ -80,12 +77,14 @@ namespace StayInTarkov.Coop.Players
                     , getSensitivity
                     , getAimingSensitivity
                     , prefix
-                    , aiControl);
+                    , aiControl
+                    , pointOfView == EPointOfView.ThirdPerson);
                 player.name = profile.Nickname;
             }
             else
             {
                 player = Create<CoopPlayer>(
+                    Singleton<GameWorld>.Instance,
                     ResourceBundleConstants.PLAYER_BUNDLE_NAME
                     , playerId
                     , position
@@ -96,12 +95,13 @@ namespace StayInTarkov.Coop.Players
                     , getSensitivity
                     , getAimingSensitivity
                     , prefix
-                    , aiControl);
+                    , aiControl
+                    , pointOfView == EPointOfView.ThirdPerson);
             }
             player.IsYourPlayer = isYourPlayer;
-            player.Position = position;
+            player.Transform.position = position;
 
-            InventoryControllerClass inventoryController = player is CoopPlayerClient
+            PlayerInventoryController inventoryController = player is CoopPlayerClient
                 ? new CoopInventoryControllerClient(player, profile, false, initialMongoId)
                 : new CoopInventoryController(player, profile, false);
             player.BepInLogger.LogDebug($"{inventoryController.GetType().Name} Instantiated");
@@ -155,14 +155,14 @@ namespace StayInTarkov.Coop.Players
                 , aiControl
                 , async: false);
 
-            player._handsController = EmptyHandsController.smethod_5<EmptyHandsController>(player);
+            player._handsController = EmptyHandsController.smethod_6<EmptyHandsController>(player);
             player._handsController.Spawn(1f, () => { });
             player.AIData = new AIData(null, player);
             player.AggressorFound = false;
             player._animators[0].enabled = true;
             if (!player.IsYourPlayer)
                 player._armsUpdateQueue = EUpdateQueue.Update;
-            player.Position = position;
+            player.Transform.position = position;
 
             // If this is a Client Drone add Player Replicated Component
             //if (isClientDrone)
@@ -172,27 +172,6 @@ namespace StayInTarkov.Coop.Players
             //}
 
             return player;
-        }
-
-        public override ApplyShot ApplyShot(DamageInfo damageInfo, EBodyPart bodyPartType, EBodyPartColliderType colliderType, EArmorPlateCollider armorPlateCollider, ShotId shotId)
-        {
-            if (!SITGameComponent.TryGetCoopGameComponent(out var coopGameComponent))
-                return null;
-
-            if (!coopGameComponent.GameWorldGameStarted)
-                return null;
-
-#if DEBUGDAMAGE
-            StayInTarkovHelperConstants.Logger.LogDebug($"{nameof(CoopPlayer)}:{nameof(ApplyShot)} {(SITMatchmaking.IsClient ? "client" : "server")} owns={OwnsDamageInstance(coopGameComponent, damageInfo)} shotId={shotId.GetHashCode()} type={damageInfo.DamageType} dmg={damageInfo.Damage} part={bodyPartType} armor={armorPlateCollider}");
-#endif
-
-            //if (!OwnsDamageInstance(coopGameComponent, damageInfo))
-            //{
-            //    ReceiveDamage(damageInfo.Damage, bodyPartType, damageInfo.DamageType, 0, 0);
-            //    return null;
-            //}
-
-            return base.ApplyShot(damageInfo, bodyPartType, colliderType, armorPlateCollider, shotId);
         }
 
         /// <summary>
@@ -223,7 +202,8 @@ namespace StayInTarkov.Coop.Players
             if (initiatorIsAI)
             {
                 return SITMatchmaking.IsServer;
-            } else
+            }
+            else
             {
                 return initiatorIsMe;
             }
@@ -599,7 +579,7 @@ namespace StayInTarkov.Coop.Players
                 return;
             }
 
-            Func<MedsController> controllerFactory = () => MedsController.smethod_5<MedsController>(this, foodDrink, EBodyPart.Head, amount, animationVariant);
+            Func<MedsController> controllerFactory = () => MedsController.smethod_6<MedsController>(this, foodDrink, EBodyPart.Head, amount, animationVariant);
             Process<MedsController, IMedsController> process = new Process<MedsController, IMedsController>(this, controllerFactory, foodDrink);
             Action confirmCallback = delegate
             {
@@ -648,7 +628,8 @@ namespace StayInTarkov.Coop.Players
 
             BepInLogger.LogDebug($"{nameof(CoopPlayer)}:{nameof(Proceed)}:{nameof(meds)}:{bodyPart}");
             Func<MedsController> controllerFactory = () => MedsController.smethod_5<MedsController>(this, meds, bodyPart, 1f, animationVariant);
-            new Process<MedsController, IMedsController>(this, controllerFactory, meds).method_0(null, (x) => {
+            new Process<MedsController, IMedsController>(this, controllerFactory, meds).method_0(null, (x) =>
+            {
                 PostProceedData = new SITPostProceedData { PreviousAmount = startResource, UsedItem = meds, HandsController = x.Value };
                 callback(x);
             }, false);
@@ -662,7 +643,7 @@ namespace StayInTarkov.Coop.Players
 
         }
 
-        
+
         public override void Proceed(GrenadeClass throwWeap, Callback<IGrenadeController> callback, bool scheduled = true)
         {
             BepInLogger.LogDebug($"{nameof(CoopPlayer)}:{nameof(Proceed)}:{nameof(throwWeap)}:IGrenadeQuickUseController");
@@ -681,7 +662,7 @@ namespace StayInTarkov.Coop.Players
             GameClient.SendData(packet.Serialize());
         }
 
-     
+
 
         public override void Proceed(Weapon weapon, Callback<IFirearmHandsController> callback, bool scheduled = true)
         {
@@ -713,7 +694,8 @@ namespace StayInTarkov.Coop.Players
         {
             Func<SITKnifeController> controllerFactory = () => KnifeController.smethod_8<SITKnifeController>(this, knife);
             new Process<SITKnifeController, IKnifeController>(this, controllerFactory, knife.Item, fastHide: true)
-                .method_0((IResult result) => {
+                .method_0((IResult result) =>
+                {
 
                     // Check if the Proceed was successful before sending packet
                     if (result.Succeed)
@@ -866,7 +848,7 @@ namespace StayInTarkov.Coop.Players
                 dict.Add("succeed", keyInteractionResult.Succeed);
             }
 
-            PlayerInteractWithDoorPacket packet = new (this.ProfileId);
+            PlayerInteractWithDoorPacket packet = new(this.ProfileId);
             packet.DoorId = door.Id;
             packet.ProcessJson = dict;
 

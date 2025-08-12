@@ -6,13 +6,10 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using JetBrains.Annotations;
 using StayInTarkov.Coop.NetworkPacket.Player.Inventory;
-using StayInTarkov.Coop.NetworkPacket.Player.Proceed;
-using StayInTarkov.Coop.Players;
 using StayInTarkov.Networking;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -28,8 +25,8 @@ namespace StayInTarkov.Coop.Controllers.CoopInventory
 
         private EFT.Player Player { get; set; }
 
-        public CoopInventoryController(EFT.Player player, Profile profile, bool examined) : base (player, profile, examined) 
-        { 
+        public CoopInventoryController(EFT.Player player, Profile profile, bool examined) : base(player, profile, examined)
+        {
             BepInLogger = BepInEx.Logging.Logger.CreateLogSource(nameof(CoopInventoryController));
             Player = player;
         }
@@ -38,7 +35,6 @@ namespace StayInTarkov.Coop.Controllers.CoopInventory
         {
             return mongoID_0;
         }
-
 
         public override void Execute(Operation1 operation, Callback callback)
         {
@@ -85,7 +81,7 @@ namespace StayInTarkov.Coop.Controllers.CoopInventory
         /// <returns></returns>
         protected virtual void SendExecuteOperationToServer(AbstractInventoryOperation operation)
         {
-            if(IgnoreOperations.Contains(operation.Id))
+            if (IgnoreOperations.Contains(operation.Id))
             {
                 StayInTarkovHelperConstants.Logger.LogWarning($"Ignoring operation: {operation.Id}");
 
@@ -114,20 +110,20 @@ namespace StayInTarkov.Coop.Controllers.CoopInventory
                 opBytes = memoryStream.ToArray();
             }
 
-//#if DEBUG
-//            AbstractDescriptor1 descriptor = null;
-//            using (MemoryStream msTestOutput = new MemoryStream(opBytes))
-//            {
-//                using (BinaryReader binaryReader = new BinaryReader(msTestOutput))
-//                {
-//                    descriptor = binaryReader.ReadPolymorph<AbstractDescriptor1>();
-//                    BepInLogger.LogDebug($"Reading test. {descriptor}");
-//                }
-//            }
-//#endif
+            //#if DEBUG
+            //            AbstractDescriptor1 descriptor = null;
+            //            using (MemoryStream msTestOutput = new MemoryStream(opBytes))
+            //            {
+            //                using (BinaryReader binaryReader = new BinaryReader(msTestOutput))
+            //                {
+            //                    descriptor = binaryReader.ReadPolymorph<AbstractDescriptor1>();
+            //                    BepInLogger.LogDebug($"Reading test. {descriptor}");
+            //                }
+            //            }
+            //#endif
 
-          
-            if(operation is MoveInternalOperation mio)
+
+            if (operation is MoveInternalOperation mio)
             {
                 itemId = mio.Item.Id;
                 templateId = mio.Item.TemplateId;
@@ -140,7 +136,7 @@ namespace StayInTarkov.Coop.Controllers.CoopInventory
             itemPlayerPacket.CallbackId = operation.Id;
             itemPlayerPacket.InventoryId = this.ID;
             itemPlayerPacket.StackObjectsCount = stackObjectsCount;
-            
+
 
             BepInLogger.LogDebug($"Operation: {operation.GetType().Name}, IC Name: {this.Name}, {Player.name}");
 
@@ -160,7 +156,7 @@ namespace StayInTarkov.Coop.Controllers.CoopInventory
             //return null;
         }
 
-      
+
 
         public override async Task<IResult> UnloadMagazine(MagazineClass magazine)
         {

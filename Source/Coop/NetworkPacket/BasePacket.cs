@@ -1,32 +1,16 @@
-﻿using ChatShared;
-using Comfort.Common;
-using EFT;
-using EFT.InventoryLogic;
-using EFT.UI;
-using LiteNetLib.Utils;
-using Mono.Cecil;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+﻿using Newtonsoft.Json;
 using StayInTarkov.Coop.Components.CoopGameComponents;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net.Sockets;
 using System.Reflection;
-using System.Runtime.CompilerServices;
-using System.Security.Policy;
 using System.Text;
-using System.Threading.Tasks;
-using UnityEngine.Networking;
-using UnityEngine.UIElements;
-using UnityStandardAssets.Water;
-using WebSocketSharp;
 
 namespace StayInTarkov.Coop.NetworkPacket
 {
-    public class BasePacket : ISITPacket, IDisposable, INetSerializable
+    public class BasePacket : ISITPacket, IDisposable
     {
         [JsonProperty(PropertyName = "serverId")]
         public string ServerId { get; set; }
@@ -56,7 +40,7 @@ namespace StayInTarkov.Coop.NetworkPacket
             TimeSerializedBetter = DateTime.UtcNow.Ticks.ToString("G");
         }
 
-        public static Dictionary<Type, PropertyInfo[]> TypeProperties = new ();
+        public static Dictionary<Type, PropertyInfo[]> TypeProperties = new();
         protected bool disposedValue;
 
         public static PropertyInfo[] GetPropertyInfos(ISITPacket packet)
@@ -105,7 +89,7 @@ namespace StayInTarkov.Coop.NetworkPacket
             Method = reader.ReadString();
 
             // A check for the ?
-            var bQ = reader.ReadBytes(1) ; // ?
+            var bQ = reader.ReadBytes(1); // ?
             if (Encoding.UTF8.GetString(bQ) != "?")
                 reader.BaseStream.Position -= 1;
         }
@@ -166,21 +150,6 @@ namespace StayInTarkov.Coop.NetworkPacket
             // Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method
             Dispose(disposing: true);
             GC.SuppressFinalize(this);
-        }
-
-        void INetSerializable.Serialize(NetDataWriter writer)
-        {
-            var serializedSIT = Serialize();
-            writer.Put(serializedSIT.Length);
-            writer.Put(serializedSIT);
-        }
-
-        void INetSerializable.Deserialize(NetDataReader reader)
-        {
-            var length = reader.GetInt();
-            byte[] bytes = new byte[length];
-            reader.GetBytes(bytes, length);
-            Deserialize(bytes);
         }
 
         /// <summary>
@@ -253,7 +222,7 @@ namespace StayInTarkov.Coop.NetworkPacket
 
         public static byte[] ReadLengthPrefixedBytes(this BinaryReader binaryReader)
         {
-           var length = binaryReader.ReadInt32();
+            var length = binaryReader.ReadInt32();
 
             //StayInTarkovHelperConstants.Logger.LogDebug($"{nameof(SerializerExtensions)},{nameof(ReadLengthPrefixedBytes)},Read Length {length}");
 
@@ -335,7 +304,7 @@ namespace StayInTarkov.Coop.NetworkPacket
 
         public static Stopwatch swDeserializerDebug = new Stopwatch();
 
-        
+
     }
 
 

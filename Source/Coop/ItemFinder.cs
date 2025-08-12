@@ -3,10 +3,8 @@ using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
 using StayInTarkov.Coop.Components.CoopGameComponents;
-using StayInTarkov.Coop.Controllers.CoopInventory;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 
 namespace StayInTarkov.Coop
@@ -28,7 +26,7 @@ namespace StayInTarkov.Coop
             if (result.Succeeded)
             {
                 item = result.Value;
-                if(item.Owner == null)
+                if (item.Owner == null)
                 {
                     Logger.LogError($"{nameof(TryFindItemOnPlayer)} item owner is null!");
                 }
@@ -100,7 +98,7 @@ namespace StayInTarkov.Coop
 
         public static TraderControllerClass GetPlayerInventoryController(EFT.Player player)
         {
-            var inventoryController = ReflectionHelpers.GetFieldFromTypeByFieldType(player.GetType(), typeof(InventoryControllerClass)).GetValue(player) as TraderControllerClass;
+            var inventoryController = ReflectionHelpers.GetFieldFromTypeByFieldType(player.GetType(), typeof(InventoryController)).GetValue(player) as TraderControllerClass;
             return inventoryController;
         }
 

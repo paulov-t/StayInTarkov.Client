@@ -1,30 +1,22 @@
-﻿using Comfort.Common;
-using EFT;
-using EFT.Hideout;
+﻿using EFT.InventoryLogic;
 using StayInTarkov.Coop.Players;
 using StayInTarkov.Networking;
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using UnityStandardAssets.Water;
 
 namespace StayInTarkov.Coop.NetworkPacket.Player.Weapons
 {
     public sealed class ReloadMagPacket : ItemPlayerPacket
     {
-        public GridItemAddress GridItemAddress { get; set; }
+        public ItemAddress ItemAddress { get; set; }
 
         public ReloadMagPacket() : base("", "", "", nameof(ReloadMagPacket))
         {
 
         }
 
-        public ReloadMagPacket(string profileId, string itemId, GridItemAddress gridItemAddress) : base(profileId, itemId, "", nameof(ReloadMagPacket))
+        public ReloadMagPacket(string profileId, string itemId, ItemAddress itemAddress) : base(profileId, itemId, "", nameof(ReloadMagPacket))
         {
-            GridItemAddress = gridItemAddress;
+            ItemAddress = itemAddress;
         }
 
         public override byte[] Serialize()
@@ -36,7 +28,7 @@ namespace StayInTarkov.Coop.NetworkPacket.Player.Weapons
             writer.Write(TimeSerializedBetter);
 
             // Get Descriptor
-            ItemAddressHelpers.ConvertItemAddressToDescriptor(GridItemAddress, out var descriptor);
+            ItemAddressHelpers.ConvertItemAddressToDescriptor(ItemAddress, out var descriptor);
             // Write bit check
             writer.Write(descriptor != null);
             // Write descriptor if its not null
@@ -66,7 +58,7 @@ namespace StayInTarkov.Coop.NetworkPacket.Player.Weapons
                 return this;
             }
 
-            GridItemAddress = itemController.ToGridItemAddress(gridItemAddressDescriptor);
+            ItemAddress = itemController.ToItemAddress(gridItemAddressDescriptor);
 
             return this;
         }
@@ -78,7 +70,7 @@ namespace StayInTarkov.Coop.NetworkPacket.Player.Weapons
                 var firearmController = client.HandsController as EFT.Player.FirearmController;
                 if (firearmController != null)
                 {
-                    firearmController.ReloadMag(magazine, GridItemAddress, (x) => { });
+                    firearmController.ReloadMag(magazine, ItemAddress, (x) => { });
                 }
             }
 

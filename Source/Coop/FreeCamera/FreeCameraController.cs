@@ -25,14 +25,14 @@ namespace StayInTarkov.Coop.FreeCamera
     {
         private FreeCamera? _freeCamScript;
 
-        private BattleUIScreen? _playerUi;
+        private EftBattleUIScreen? _playerUi;
         private bool _uiHidden;
 
         private GamePlayerOwner? _gamePlayerOwner;
         private DateTime _lastTime = DateTime.MinValue;
 
         private ManualLogSource Logger { get; } = BepInEx.Logging.Logger.CreateLogSource("FreeCameraController");
-        private CoopPlayer Player => (CoopPlayer) Singleton<GameWorld>.Instance.MainPlayer;
+        private CoopPlayer Player => (CoopPlayer)Singleton<GameWorld>.Instance.MainPlayer;
 
         public GameObject? CameraParent { get; set; }
         public Camera? CameraFreeCamera { get; private set; }
@@ -141,14 +141,14 @@ namespace StayInTarkov.Coop.FreeCamera
 
 
             var quitState = coopGC.GetQuitState();
-            if (Player.PlayerHealthController.IsAlive && 
-                (Input.GetKey(KeyCode.F9) || (quitState != SITGameComponent.EQuitState.NONE && _freeCamScript?.IsActive == false)) && 
+            if (Player.PlayerHealthController.IsAlive &&
+                (Input.GetKey(KeyCode.F9) || (quitState != SITGameComponent.EQuitState.NONE && _freeCamScript?.IsActive == false)) &&
                 _lastTime < DateTime.Now.AddSeconds(-3))
             {
                 _lastTime = DateTime.Now;
                 ToggleCamera();
                 ToggleUi();
-            }            
+            }
         }
 
         /// <summary>
@@ -191,7 +191,7 @@ namespace StayInTarkov.Coop.FreeCamera
                 if (gameObject == null)
                     return;
 
-                _playerUi = gameObject.GetComponent<BattleUIScreen>();
+                _playerUi = gameObject.GetComponent<EftBattleUIScreen>();
                 if (_playerUi == null)
                 {
                     Logger.LogError("Failed to locate player UI");
