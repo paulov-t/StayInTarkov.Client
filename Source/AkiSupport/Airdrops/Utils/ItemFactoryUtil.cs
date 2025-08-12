@@ -5,6 +5,7 @@ using EFT.Interactive;
 using EFT.InventoryLogic;
 using Newtonsoft.Json;
 using StayInTarkov.Networking;
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -13,11 +14,11 @@ namespace Aki.Custom.Airdrops.Utils
 {
     public class ItemFactoryUtil
     {
-        private readonly ItemFactory itemFactory;
+        private readonly ItemFactoryClass itemFactory;
 
         public ItemFactoryUtil()
         {
-            itemFactory = Singleton<ItemFactory>.Instance;
+            itemFactory = Singleton<ItemFactoryClass>.Instance;
         }
 
         public void BuildContainer(LootableContainer container, AirdropConfigModel config, string dropType)
@@ -56,8 +57,9 @@ namespace Aki.Custom.Airdrops.Utils
                     resources = actualItem.Template.AllResources.ToArray();
                 }
 
-                container.ItemOwner.MainStorage[0].Add(actualItem);
-                await Singleton<PoolManager>.Instance.LoadBundlesAndCreatePools(PoolManager.PoolsCategory.Raid, PoolManager.AssemblyType.Local, resources, JobPriority.Immediate, null, PoolManager.DefaultCancellationToken);
+                throw new NotImplementedException();
+                //container.ItemOwner.MainStorage[0].Add(actualItem);
+                // await Singleton<PoolManagerClass>.Instance.LoadBundlesAndCreatePools(PoolManagerClass.PoolsCategory.Raid, PoolManagerClass.AssemblyType.Local, resources, JobPriority.Immediate, null, PoolManagerClass.DefaultCancellationToken);
             }
         }
 

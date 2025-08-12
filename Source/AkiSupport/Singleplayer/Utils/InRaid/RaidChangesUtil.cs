@@ -1,7 +1,4 @@
-﻿using StayInTarkov.AkiSupport.Singleplayer.Patches.ScavMode;
-using EFT;
-using System;
-using StayInTarkov.AkiSupport.Singleplayer.Models.ScavMode;
+﻿using System;
 
 namespace StayInTarkov.AkiSupport.Singleplayer.Utils.InRaid
 {
@@ -85,21 +82,21 @@ namespace StayInTarkov.AkiSupport.Singleplayer.Utils.InRaid
         /// </summary>
         /// <param name="raidSettings">The raid settings for the raid that will be altered</param>
         /// <param name="raidChanges">The changes that will be made to the raid</param>
-        internal static void UpdateRaidChanges(RaidSettings raidSettings, RaidTimeResponse raidChanges)
-        {
-            // Reset so HaveChangesBeenApplied=false while changes are being applied
-            RaidChangesAppliedUtcTime = DateTime.MinValue;
+        //internal static void UpdateRaidChanges(RaidSettings raidSettings, RaidTimeResponse raidChanges)
+        //{
+        //    // Reset so HaveChangesBeenApplied=false while changes are being applied
+        //    RaidChangesAppliedUtcTime = DateTime.MinValue;
 
-            IsScavRaid = raidSettings.IsScav;
+        //    IsScavRaid = raidSettings.IsScav;
 
-            LocationId = raidSettings.SelectedLocation.Id;
+        //    LocationId = raidSettings.SelectedLocation.Id;
 
-            OriginalEscapeTimeMinutes = raidSettings.SelectedLocation.EscapeTimeLimit;
-            NewEscapeTimeMinutes = raidChanges.RaidTimeMinutes;
+        //    OriginalEscapeTimeMinutes = raidSettings.SelectedLocation.EscapeTimeLimit;
+        //    NewEscapeTimeMinutes = raidChanges.RaidTimeMinutes;
 
-            OriginalSurvivalTimeSeconds = raidChanges.OriginalSurvivalTimeSeconds;
-            NewSurvivalTimeSeconds = raidChanges.NewSurviveTimeSeconds ?? OriginalSurvivalTimeSeconds;
-        }
+        //    OriginalSurvivalTimeSeconds = raidChanges.OriginalSurvivalTimeSeconds;
+        //    NewSurvivalTimeSeconds = raidChanges.NewSurviveTimeSeconds ?? OriginalSurvivalTimeSeconds;
+        //}
 
         /// <summary>
         /// This should be called just after all raid changes have been completed

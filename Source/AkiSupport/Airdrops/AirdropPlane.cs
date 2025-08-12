@@ -50,7 +50,7 @@ namespace StayInTarkov.AkiSupport.Airdrops
 
         private static async Task<GameObject> LoadPlane()
         {
-            var easyAssets = Singleton<PoolManager>.Instance.EasyAssets;
+            var easyAssets = Singleton<PoolManagerClass>.Instance.EasyAssets;
             await easyAssets.Retain(PLANE_PATH, null, null).LoadingJob;
             var plane = Instantiate(easyAssets.GetAsset<GameObject>(PLANE_PATH));
             return plane;

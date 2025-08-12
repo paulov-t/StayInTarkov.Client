@@ -71,7 +71,7 @@ namespace StayInTarkov.AkiSupport.Airdrops
 
         private static async Task<GameObject> LoadCrate()
         {
-            var easyAssets = Singleton<PoolManager>.Instance.EasyAssets;
+            var easyAssets = Singleton<PoolManagerClass>.Instance.EasyAssets;
             await easyAssets.Retain(CRATE_PATH, null, null).LoadingJob;
 
             var crate = Instantiate(easyAssets.GetAsset<GameObject>(CRATE_PATH));
@@ -81,7 +81,7 @@ namespace StayInTarkov.AkiSupport.Airdrops
 
         private static async Task<Dictionary<BaseBallistic.ESurfaceSound, AirdropSurfaceSet>> LoadSounds()
         {
-            var easyAssets = Singleton<PoolManager>.Instance.EasyAssets;
+            var easyAssets = Singleton<PoolManagerClass>.Instance.EasyAssets;
             await easyAssets.Retain(AIRDROP_SOUNDS_PATH, null, null).LoadingJob;
 
             var soundsDictionary = new Dictionary<BaseBallistic.ESurfaceSound, AirdropSurfaceSet>();
